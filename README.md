@@ -50,6 +50,22 @@ De beheerpagina werkt ook op je telefoon, met dezelfde functies als de zijbalk, 
 4. **Verwijderen** haalt iemand alleen uit deze vergadering; al gegeven feedback blijft bewaard.
 5. Na de vergadering: **Inzamelen sluiten**, daarna **Voorbeeld** en **Versturen** per persoon, of **Alle onverzonden versturen** en **Mislukte opnieuw versturen**. De gele balk laat zien wanneer Proefrun of het test-e-mailadres aan staat.
 
+## Install wizard (new club's copy only)
+For a new club: make a copy of a **blank template Sheet** (never of a Sheet with real feedback), open it, then **Feedback Hub → Install wizard** (owner only; Google asks to allow new permissions first). The window shows 5 steps:
+1. **Clear old data** empties Meetings, Recipients, Responses, Delivery Log and Members and resets Settings, after a yes/no that shows the counts. Other tabs are never touched. Do not run it on a live club Sheet.
+2. **Google setting**: turn on "Google Apps Script API" at https://script.google.com/home/usersettings (only you can), then press Check again.
+3. **Web addresses** makes the public and the committee deployment and fills `Public Backend URL`.
+4. **Member app** makes your own copy of the app on GitHub: paste a fine-grained GitHub key once (your account, All repositories, shortest expiry; Administration, Pages = read and write, Contents = read only). The key is kept only in hidden script storage and thrown away when the step ends; it never goes in a cell. It fills `PWA Base URL`; the first Pages build takes 1 to 10 minutes. **Skip** lets you paste the address of an app you host yourself.
+5. **Finish** shows the committee link (send it privately) and a QR code of the member app address with SVG and PNG download.
+
+## Installatiewizard (alleen kopie voor een nieuwe club)
+Voor een nieuwe club: maak een kopie van een **lege sjabloon-Sheet** (nooit van een Sheet met echte feedback), open die en kies **Feedback Hub → Install wizard** (alleen de eigenaar; Google vraagt eerst om nieuwe rechten). Het venster toont 5 stappen:
+1. **Oude gegevens wissen** maakt Meetings, Recipients, Responses, Delivery Log en Members leeg en zet Settings terug, na een ja/nee met de aantallen. Andere tabbladen blijven onaangeroerd. Gebruik dit niet op de Sheet van een draaiende club.
+2. **Google-instelling**: zet "Google Apps Script API" aan op https://script.google.com/home/usersettings (kan alleen jij) en druk op Opnieuw controleren.
+3. **Webadressen** maakt de openbare en de bestuursdeployment en vult `Public Backend URL` in.
+4. **Ledenapp** maakt je eigen kopie van de app op GitHub: plak eenmalig een fine-grained GitHub-sleutel (je account, All repositories, kortste looptijd; Administration en Pages = lezen en schrijven, Contents = alleen lezen). De sleutel staat alleen in verborgen scriptopslag, wordt weggegooid als de stap klaar is en komt nooit in een cel. Hij vult `PWA Base URL`; de eerste Pages-build duurt 1 tot 10 minuten. **Overslaan** laat je het adres plakken van een app die je zelf host.
+5. **Afronden** toont de bestuurslink (privé sturen) en een QR-code van het adres van de ledenapp met SVG- en PNG-download.
+
 ## Move to another GitHub account
 The member app needs no code edits to run from another GitHub account. **Feedback Hub → Setup / Verify Tabs** writes the same steps into the Sheet tab `Move to another GitHub`:
 1. On GitHub, open the app's repository and click **Fork**. Untick *Copy the main branch only* so the `gh-pages` branch is copied too.

@@ -71,6 +71,8 @@ Each release (from `apps-script/`, after `npm test` passes):
 
 Committee members get the admin `/exec` URL with `?view=admin` privately. On first open Google asks each of them to authorize the script once.
 
+**Install wizard note:** for a new club, Feedback Hub → Install wizard can replace the clasp steps above (it makes both deployments itself, from the Sheet). The public manifest now has three extra scopes (`script.external_request`, `script.projects`, `script.deployments`); `deploy/admin-appsscript.json` stays without them. Deploy order after this change: `clasp push`, then the owner opens the Sheet and allows the new permissions (any menu click), and only then `clasp deploy -i <publicDeploymentId>`; otherwise anonymous members hit a Google sign-in page. Do not `clasp push` while someone runs wizard step 3 on the same project.
+
 ### Step 3 — Configure & Host the Static PWA (Free HTTPS)
 1. Set `window.TM_CONFIG.apiUrl` in `pwa/config.js` to the deployed `<EXEC_URL>`.
 2. Deploy the `pwa/` directory to free HTTPS static hosting (GitHub Pages or Cloudflare Pages via `npx wrangler pages deploy pwa`).

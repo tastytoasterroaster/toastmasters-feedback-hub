@@ -536,7 +536,7 @@ await runTest("5. PWA EN/NL i18n parity & security invariants", () => {
 });
 
 await runTest("6. Local QR encoder in AdminSidebar.html outputs valid explicit-sized SVG", () => {
-  const sidebar = fs.readFileSync(path.join(ROOT, "apps-script/AdminSidebar.html"), "utf8");
+  const sidebar = fs.readFileSync(path.join(ROOT, "apps-script/QrEncoder.html"), "utf8");
   const match = sidebar.match(/const QR_SPECS_M =[\s\S]*?function qrMatrixToSvg\([\s\S]*?\n    \}/);
   assert.ok(match);
   const ctx = { Uint8Array, Array, Math, Error, TextEncoder };
@@ -806,11 +806,13 @@ await runTest("10. Committee check: every public function refuses unlisted + bla
   assert.ok(page.getContent().includes("const ADMIN_STRINGS = {") && !page.getContent().includes("include_("), "page must contain the evaluated AdminStrings include");
 });
 
-await runTest("11. Admin deployment manifest equals the public manifest apart from the webapp block", () => {
+await runTest("11. Admin deployment manifest equals the public manifest apart from the webapp block and the wizard scopes", () => {
   const pub = JSON.parse(fs.readFileSync(path.join(ROOT, "apps-script/appsscript.json"), "utf8"));
   const admin = JSON.parse(fs.readFileSync(path.join(ROOT, "deploy/admin-appsscript.json"), "utf8"));
   assert.deepEqual(pub.webapp, { executeAs: "USER_DEPLOYING", access: "ANYONE_ANONYMOUS" });
   assert.deepEqual(admin.webapp, { executeAs: "USER_ACCESSING", access: "ANYONE" });
+  const wizardScopes = ["script.external_request", "script.projects", "script.deployments"].map(s => "https://www.googleapis.com/auth/" + s);
+  pub.oauthScopes = pub.oauthScopes.filter(s => !wizardScopes.includes(s));
   const { webapp: _p, ...pubRest } = pub;
   const { webapp: _a, ...adminRest } = admin;
   assert.deepEqual(adminRest, pubRest);

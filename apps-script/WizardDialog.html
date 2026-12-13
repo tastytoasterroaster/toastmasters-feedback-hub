@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base target="_top">
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172334;
+      background: #f5f7fb;
+      font-size: 15px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; padding: 12px; max-width: 640px; }
+    h1 { font-size: 16px; margin: 0; color: #183153; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    select {
+      width: auto; min-height: 44px; padding: 8px 10px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font: inherit; font-size: 16px; background: #fff;
+    }
+    .card { background: #fff; border: 1px solid #dde4ee; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .card.current { border-color: #183153; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    button {
+      font: inherit; font-weight: 650; border: 0; border-radius: 8px;
+      min-height: 44px; padding: 8px 14px; cursor: pointer; margin-top: 8px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #183153; color: #fff; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .b-wait { background: #fef3c7; color: #92400e; }
+    .b-done { background: #dcfce7; color: #166534; }
+    .b-problem { background: #fee2e2; color: #991b1b; }
+    .banner-err { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; padding: 10px 12px; border-radius: 8px; font-size: 14px; margin-top: 8px; }
+    .muted { color: #64748b; font-size: 13px; margin: 6px 0 0; }
+    .url-box {
+      font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all;
+      background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px; border-radius: 6px; margin-top: 6px;
+    }
+    .btn-secondary { background: #e8eef7; color: #183153; }
+    input[type=password], input[type=url] {
+      width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font: inherit; font-size: 16px; margin-top: 8px;
+    }
+    .qr-box { text-align: center; padding: 8px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 8px; }
+    .qr-box svg { max-width: 196px; width: 100%; height: auto; display: block; margin: 0 auto; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    ol { list-style: none; margin: 0; padding: 0; }
+    a { color: #183153; font-weight: 650; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1 id="title"></h1>
+    <select id="language" aria-label="Language">
+      <option value="en">English</option>
+      <option value="nl">Nederlands</option>
+    </select>
+  </div>
+  <ol id="steps"></ol>
+
+  <script>
+    <?!= include_("QrEncoder") ?>
+
+    const WIZARD_STRINGS = {
+      en: {
+        title: "Install wizard",
+        loading: "Loading ...",
+        waiting: "waiting", done: "done", problem: "problem",
+        step1: "Clear old data",
+        step2: "Turn on the Google setting",
+        step3: "Make the web addresses",
+        step4: "Make the member app",
+        step5: "Finish",
+        step1Text: "Empties Meetings, Recipients, Responses, Delivery Log and Members and puts Settings back to defaults. Other tabs are never touched. Only use this on a new club's copy of the Sheet.",
+        step1Counts: "Now in this Sheet: {list}",
+        step1Btn: "Clear old data",
+        step1BtnTabs: "Create the hub tabs",
+        step1Done: "The hub tabs are empty and ready.",
+        step1Cancelled: "Nothing was changed.",
+        step2Text: "Google must allow this script to manage its own web addresses. Only you can switch this on.",
+        step2Off: "The setting is still off. Open the link below, turn on \"Google Apps Script API\", wait one minute, then press Check again.",
+        step2Link: "Open Google settings",
+        step2Btn: "Check now",
+        step2BtnAgain: "Check again",
+        step2Done: "The Google setting is on.",
+        step3Text: "Makes the public web address (for member feedback) and the committee web address, and fills in Settings.",
+        step3Btn: "Make the web addresses",
+        step3Done: "Both web addresses are ready. Public address: {url}",
+        step4Text: "Makes your club's own copy of the member app on GitHub and fills in the app address in Settings. You paste a GitHub key once; it is kept hidden in the script and thrown away when this step is done.",
+        step4Perms: "Make the key at the link below: your own account, All repositories, shortest expiry. Permissions: Administration read and write, Pages read and write, Contents read only.",
+        step4Link: "Open the GitHub key page",
+        step4TokenLabel: "GitHub key",
+        step4Btn: "Make my app copy",
+        step4BtnRetry: "Try again",
+        step4Skip: "Skip, I host the app myself",
+        step4SkipText: "Paste the https address where your member app runs.",
+        step4SkipBtn: "Save this address",
+        step4Back: "Back to GitHub",
+        step4Done: "Member app address: {url}",
+        step4Waiting: "The first GitHub Pages build can take 1 to 10 minutes before the address opens.",
+        step5Text: "Send the committee link privately to your committee members. Members install the app once from the QR code.",
+        step5Admin: "Committee link",
+        step5NoAdmin: "The committee link is missing. Run step 3 again.",
+        step5NoPwa: "Add the member app address in step 4 first.",
+        step5Copy: "Copy link",
+        step5Open: "Open the Admin Panel",
+        copied: "Copied.",
+        copyManually: "Copy it by hand from the box above.",
+        pngFailed: "Could not make the PNG; use SVG.",
+        working: "Working ... this can take up to a minute.",
+        error: "Something went wrong: {msg}",
+        emptyResponse: "Empty answer from the server (see the Executions log of Apps Script)."
+      },
+      nl: {
+        title: "Installatiewizard",
+        loading: "Laden ...",
+        waiting: "wacht", done: "klaar", problem: "probleem",
+        step1: "Oude gegevens wissen",
+        step2: "Google-instelling aanzetten",
+        step3: "Webadressen maken",
+        step4: "Ledenapp maken",
+        step5: "Afronden",
+        step1Text: "Maakt Meetings, Recipients, Responses, Delivery Log en Members leeg en zet Settings terug naar de standaard. Andere tabbladen blijven onaangeroerd. Gebruik dit alleen op de kopie van een nieuwe club.",
+        step1Counts: "Nu in dit Sheet: {list}",
+        step1Btn: "Oude gegevens wissen",
+        step1BtnTabs: "Maak de hub-tabbladen",
+        step1Done: "De hub-tabbladen zijn leeg en klaar.",
+        step1Cancelled: "Er is niets veranderd.",
+        step2Text: "Google moet dit script toestaan zijn eigen webadressen te beheren. Alleen jij kunt dit aanzetten.",
+        step2Off: "De instelling staat nog uit. Open de link hieronder, zet \"Google Apps Script API\" aan, wacht een minuut en druk op Opnieuw controleren.",
+        step2Link: "Open Google-instellingen",
+        step2Btn: "Nu controleren",
+        step2BtnAgain: "Opnieuw controleren",
+        step2Done: "De Google-instelling staat aan.",
+        step3Text: "Maakt het openbare webadres (voor feedback van leden) en het webadres voor het bestuur, en vult Settings in.",
+        step3Btn: "Maak de webadressen",
+        step3Done: "Beide webadressen zijn klaar. Openbaar adres: {url}",
+        step4Text: "Maakt de eigen kopie van de ledenapp van je club op GitHub en vult het appadres in Settings in. Je plakt eenmalig een GitHub-sleutel; die blijft verborgen in het script en wordt weggegooid als deze stap klaar is.",
+        step4Perms: "Maak de sleutel via de link hieronder: je eigen account, All repositories, kortste looptijd. Rechten: Administration lezen en schrijven, Pages lezen en schrijven, Contents alleen lezen.",
+        step4Link: "Open de GitHub-sleutelpagina",
+        step4TokenLabel: "GitHub-sleutel",
+        step4Btn: "Maak mijn appkopie",
+        step4BtnRetry: "Probeer opnieuw",
+        step4Skip: "Overslaan, ik host de app zelf",
+        step4SkipText: "Plak het https-adres waar jouw ledenapp draait.",
+        step4SkipBtn: "Bewaar dit adres",
+        step4Back: "Terug naar GitHub",
+        step4Done: "Adres ledenapp: {url}",
+        step4Waiting: "De eerste GitHub Pages-build kan 1 tot 10 minuten duren voordat het adres opent.",
+        step5Text: "Stuur de bestuurslink privé naar je bestuursleden. Leden installeren de app eenmalig via de QR-code.",
+        step5Admin: "Bestuurslink",
+        step5NoAdmin: "De bestuurslink ontbreekt. Doe stap 3 opnieuw.",
+        step5NoPwa: "Voeg eerst het adres van de ledenapp toe in stap 4.",
+        step5Copy: "Kopieer link",
+        step5Open: "Open het beheerpaneel",
+        copied: "Gekopieerd.",
+        copyManually: "Kopieer het met de hand uit het vak hierboven.",
+        pngFailed: "PNG maken lukte niet; gebruik SVG.",
+        working: "Bezig ... dit kan tot een minuut duren.",
+        error: "Er ging iets mis: {msg}",
+        emptyResponse: "Lege serverreactie (zie het Executions-log van Apps Script)."
+      }
+    };
+
+    const LANG_KEY = "tm-admin-language";
+    const SETTINGS_URL = "https://script.google.com/home/usersettings";
+    const GITHUB_KEY_URL = "https://github.com/settings/personal-access-tokens/new";
+    const $ = id => document.getElementById(id);
+    let lang = (function savedLang() {
+      try {
+        const saved = localStorage.getItem(LANG_KEY);
+        if (saved === "en" || saved === "nl") return saved;
+      } catch (_e) {}
+      return /^nl/i.test(navigator.language || "") ? "nl" : "en";
+    })();
+
+    // st.state[i] is "waiting", "done" or "problem"; the current step is the first one not done.
+    const st = { loaded: false, busy: false, status: null, state: ["waiting", "waiting", "waiting", "waiting"], apiOff: false, msg: "", note: "", skip: false, tokenSaved: false, token: "", skipUrl: "" };
+
+    function t(key, vars) {
+      const s = WIZARD_STRINGS[lang][key] || WIZARD_STRINGS.en[key] || key;
+      return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] == null ? m : String(vars[k]))) : s;
+    }
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    }
+
+    function render() {
+      document.documentElement.lang = lang;
+      $("language").value = lang;
+      $("title").textContent = t("title");
+      const list = $("steps");
+      list.textContent = "";
+      if (!st.loaded) { list.appendChild(el("li", "muted", t("loading"))); return; }
+      const first = st.state.findIndex(s => s !== "done");
+      const current = first === -1 ? 4 : first;
+      for (let i = 0; i < 5; i++) {
+        const s = i < 4 ? st.state[i] : "waiting";
+        const li = el("li", "card" + (i === current ? " current" : ""));
+        const head = el("div", "row-between");
+        head.appendChild(el("strong", "", (i + 1) + ". " + t("step" + (i + 1))));
+        head.appendChild(el("span", "badge b-" + (s === "done" ? "done" : s === "problem" ? "problem" : "wait"), t(s)));
+        li.appendChild(head);
+        if (i === current) renderCurrent(li, i);
+        else if (s === "done") {
+          li.appendChild(el("p", "muted", t("step" + (i + 1) + "Done", { url: st.status && (i === 3 ? st.status.pwaUrl : st.status.publicUrl) })));
+        }
+        list.appendChild(li);
+      }
+    }
+
+    function renderCurrent(li, i) {
+      const n = i + 1;
+      li.appendChild(el("p", "muted", t("step" + n + "Text")));
+      if (i === 3) { renderGithub(li); return; }
+      if (i === 4) { renderFinish(li); return; }
+      if (i === 0 && st.status) {
+        const counts = st.status.counts;
+        const parts = Object.keys(counts).filter(k => counts[k] > 0).map(k => k + ": " + counts[k]);
+        if (parts.length) li.appendChild(el("p", "muted", t("step1Counts", { list: parts.join(", ") })));
+      }
+      if (i === 1 && st.apiOff) {
+        li.appendChild(el("p", "muted", t("step2Off")));
+        const a = el("a", "", t("step2Link"));
+        a.href = SETTINGS_URL;
+        a.target = "_blank";
+        a.rel = "noopener";
+        li.appendChild(a);
+      }
+      if (st.busy) li.appendChild(el("p", "muted", t("working")));
+      if (st.note) li.appendChild(el("p", "muted", st.note));
+      if (st.msg) li.appendChild(el("div", "banner-err", st.msg));
+      const noData = st.status && st.status.tabsReady === false;
+      const label = i === 0 ? t(noData ? "step1BtnTabs" : "step1Btn")
+        : i === 1 ? t(st.apiOff ? "step2BtnAgain" : "step2Btn") : t("step3Btn");
+      const btn = el("button", "btn-primary", label);
+      btn.disabled = st.busy;
+      btn.addEventListener("click", () => run(i));
+      li.appendChild(btn);
+    }
+
+    function renderGithub(li) {
+      const a = el("a", "", t("step4Link"));
+      a.href = GITHUB_KEY_URL; a.target = "_blank"; a.rel = "noopener";
+      const input = el("input");
+      if (st.skip) {
+        li.appendChild(el("p", "muted", t("step4SkipText")));
+        input.type = "url"; input.autocomplete = "off"; input.value = st.skipUrl; input.placeholder = "https://";
+        input.addEventListener("input", () => { st.skipUrl = input.value; });
+      } else {
+        li.appendChild(el("p", "muted", t("step4Perms")));
+        li.appendChild(a);
+        if (!st.tokenSaved) {
+          input.type = "password"; input.autocomplete = "off"; input.value = st.token;
+          input.setAttribute("aria-label", t("step4TokenLabel")); input.placeholder = t("step4TokenLabel");
+          input.addEventListener("input", () => { st.token = input.value; });
+        }
+      }
+      if (st.skip || !st.tokenSaved) li.appendChild(input);
+      if (st.busy) li.appendChild(el("p", "muted", t("working")));
+      if (st.msg) li.appendChild(el("div", "banner-err", st.msg));
+      const row = el("div", "btn-row");
+      const go = el("button", "btn-primary", st.skip ? t("step4SkipBtn") : t(st.tokenSaved ? "step4BtnRetry" : "step4Btn"));
+      go.disabled = st.busy;
+      go.addEventListener("click", () => run(3));
+      const other = el("button", "btn-secondary", st.skip ? t("step4Back") : t("step4Skip"));
+      other.disabled = st.busy;
+      other.addEventListener("click", () => {
+        st.skip = !st.skip; st.msg = "";
+        if (st.skip) forgetToken();
+        render();
+      });
+      row.appendChild(go); row.appendChild(other);
+      li.appendChild(row);
+    }
+
+    // Best effort: the key must not outlive the step. Server side it is also deleted after publish and by step 1.
+    function forgetToken() {
+      st.token = ""; st.tokenSaved = false;
+      google.script.run.wizardForgetGithubToken();
+    }
+
+    function renderFinish(li) {
+      const pwa = st.status.pwaUrl, admin = st.status.adminUrl;
+      li.appendChild(el("p", "muted", t("step4Waiting")));
+      li.appendChild(el("strong", "", t("step5Admin")));
+      li.appendChild(el("div", "url-box", admin || t("step5NoAdmin")));
+      const toast = el("p", "muted", "");
+      const row = el("div", "btn-row");
+      const copy = el("button", "btn-secondary", t("step5Copy"));
+      copy.disabled = !admin;
+      copy.addEventListener("click", async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(admin); ok = true; } catch (_e) {}
+        toast.textContent = t(ok ? "copied" : "copyManually");
+      });
+      row.appendChild(copy);
+      li.appendChild(row);
+      li.appendChild(toast);
+      if (!pwa) { li.appendChild(el("p", "muted", t("step5NoPwa"))); }
+      else {
+        let svg = "";
+        const box = el("div", "qr-box");
+        try { svg = qrMatrixToSvg(encodeQrMatrix(pwa)); box.innerHTML = svg; } catch (qrErr) { box.textContent = qrErr.message; }
+        li.appendChild(box);
+        li.appendChild(el("div", "url-box", pwa));
+        if (svg) {
+          const dl = el("div", "btn-row");
+          const bs = el("button", "btn-secondary", "SVG");
+          bs.addEventListener("click", () => triggerDownload(new Blob([svg], { type: "image/svg+xml" }), "member-app-qr.svg"));
+          const bp = el("button", "btn-secondary", "PNG");
+          bp.addEventListener("click", () => {
+            const img = new Image();
+            const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
+              canvas.width = 640; canvas.height = 640;
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 640, 640);
+              ctx.drawImage(img, 0, 0, 640, 640);
+              URL.revokeObjectURL(url);
+              canvas.toBlob(blob => {
+                if (blob) triggerDownload(blob, "member-app-qr.png");
+                else toast.textContent = t("pngFailed");
+              }, "image/png");
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); toast.textContent = t("pngFailed"); };
+            img.src = url;
+          });
+          dl.appendChild(bs); dl.appendChild(bp);
+          li.appendChild(dl);
+        }
+      }
+      const open = el("button", "btn-primary", t("step5Open"));
+      open.addEventListener("click", () => {
+        google.script.run.withSuccessHandler(() => google.script.host.close()).openAdminSidebar();
+      });
+      li.appendChild(open);
+    }
+
+    function triggerDownload(blob, filename) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+
+    // One server call per button press; buttons stay disabled while it runs.
+    function run(i) {
+      st.busy = true; st.msg = ""; st.note = "";
+      render();
+      const onOk = res => { st.busy = false; if (!res) { st.state[i] = "problem"; fail(t("emptyResponse")); } else after(i, res); };
+      const onErr = err => { st.busy = false; st.state[i] = "problem"; fail(String((err && err.message) || err)); };
+      if (i === 3) { runGithub(onOk, onErr); return; }
+      const calls = ["wizardClearData", "wizardCheckApi", "wizardDeploy"];
+      google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr)[calls[i]]();
+    }
+
+    // Step 4: Skip saves the pasted address; otherwise save the key once, then copy the app (retries skip the key).
+    function runGithub(onOk, onErr) {
+      if (st.skip) { google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr).wizardSavePwaUrl(st.skipUrl); return; }
+      const publish = () => google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr).wizardGithubPublish();
+      if (st.tokenSaved) { publish(); return; }
+      google.script.run
+        .withSuccessHandler(() => { st.tokenSaved = true; st.token = ""; publish(); })
+        .withFailureHandler(onErr)
+        .wizardSaveGithubToken(st.token);
+    }
+
+    function fail(msg) { st.msg = t("error", { msg: msg }); render(); }
+
+    function after(i, res) {
+      if (i === 0) {
+        if (res.cancelled) { st.note = t("step1Cancelled"); render(); return; }
+        st.state[0] = "done";
+        st.status.counts = {};
+        st.status.tabsReady = true;
+      } else if (i === 1) {
+        st.apiOff = !res.on;
+        st.state[1] = res.on ? "done" : "problem";
+      } else if (res.apiOff) {
+        st.apiOff = true; st.state[1] = "problem"; st.state[2] = "waiting";
+      } else if (i === 2) {
+        st.state[2] = "done";
+        st.status.publicUrl = res.publicUrl;
+        st.status.adminUrl = res.adminUrl;
+      } else {
+        st.state[3] = "done";
+        st.status.pwaUrl = res.pwaUrl;
+        st.tokenSaved = false;
+      }
+      render();
+    }
+
+    function load() {
+      google.script.run
+        .withSuccessHandler(status => {
+          st.status = status;
+          const empty = status.tabsReady && Object.keys(status.counts).every(k => status.counts[k] === 0);
+          const deployed = Boolean(status.publicUrl && status.adminUrl);
+          st.state = [(empty || deployed) ? "done" : "waiting", deployed ? "done" : "waiting", deployed ? "done" : "waiting", status.pwaUrl ? "done" : "waiting"];
+          st.loaded = true;
+          render();
+        })
+        .withFailureHandler(err => { st.loaded = true; fail(String((err && err.message) || err)); })
+        .wizardStatus();
+    }
+
+    $("language").addEventListener("change", () => {
+      lang = $("language").value;
+      try { localStorage.setItem(LANG_KEY, lang); } catch (_e) {}
+      render();
+    });
+    window.addEventListener("beforeunload", () => { if (st.tokenSaved) google.script.run.wizardForgetGithubToken(); });
+    render();
+    load();
+  </script>
+</body>
+</html>

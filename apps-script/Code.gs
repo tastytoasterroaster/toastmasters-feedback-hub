@@ -80,6 +80,7 @@ function onOpen() {
     .addItem("Open Admin Panel", "openAdminSidebar")
     .addSeparator()
     .addItem("Setup / Verify Tabs", "setupHub")
+    .addItem("Install wizard", "openInstallWizard")
     .addItem("Purge Old Responses…", "promptPurgeOldResponses")
     .addToUi();
 }
@@ -104,6 +105,19 @@ function openAdminSidebar() {
 }
 
 function setupHub() {
+  ensureHubTabs_();
+  try {
+    SpreadsheetApp.getUi().alert(
+      "Toastmasters Feedback Hub setup verified.\n\n" +
+      "Share this spreadsheet ONLY with authorised committee members as Editors.\n" +
+      "Use Feedback Hub → Open Admin Panel to manage meetings, QR codes and email reports."
+    );
+  } catch (_headless) {}
+  return { ok: true };
+}
+
+// Creates or repairs every hub tab, header, format and default setting; also rewrites the help tab. No dialog.
+function ensureHubTabs_() {
   const ss = SpreadsheetApp.getActive();
   Object.keys(HEADERS).forEach(name => {
     const sh = ensureSheet_(ss, name, HEADERS[name]);
@@ -136,15 +150,6 @@ function setupHub() {
   move.clear();
   move.getRange(1, 1, MOVE_STEPS.length, 1).setNumberFormat("@").setValues(MOVE_STEPS.map(line => [line]));
   move.getRange(1, 1).setFontWeight("bold");
-
-  try {
-    SpreadsheetApp.getUi().alert(
-      "Toastmasters Feedback Hub setup verified.\n\n" +
-      "Share this spreadsheet ONLY with authorised committee members as Editors.\n" +
-      "Use Feedback Hub → Open Admin Panel to manage meetings, QR codes and email reports."
-    );
-  } catch (_headless) {}
-  return { ok: true };
 }
 
 function promptPurgeOldResponses() {
