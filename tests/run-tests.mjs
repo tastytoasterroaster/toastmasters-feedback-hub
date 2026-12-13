@@ -536,7 +536,7 @@ await runTest("5. PWA EN/NL i18n parity & security invariants", () => {
 });
 
 await runTest("6. Local QR encoder in AdminSidebar.html outputs valid explicit-sized SVG", () => {
-  const sidebar = fs.readFileSync(path.join(ROOT, "apps-script/QrEncoder.html"), "utf8");
+  const sidebar = fs.readFileSync(path.join(ROOT, "apps-script/QrEncoder.html"), "utf8").replace(/^\s*<script>|<\/script>\s*$/g, "");
   const match = sidebar.match(/const QR_SPECS_M =[\s\S]*?function qrMatrixToSvg\([\s\S]*?\n    \}/);
   assert.ok(match);
   const ctx = { Uint8Array, Array, Math, Error, TextEncoder };

@@ -240,9 +240,8 @@
     </div>
   </div>
 
+  <?!= include_("QrEncoder") ?>
   <script>
-    <?!= include_("QrEncoder") ?>
-
     <?!= include_("AdminStrings") ?>
     const $ = id => document.getElementById(id);
     let state = null, currentQrSvg = "", currentQrUrl = "", previewRecipientId = "", editingMemberId = "", inFlight = 0, callSeq = 0;
