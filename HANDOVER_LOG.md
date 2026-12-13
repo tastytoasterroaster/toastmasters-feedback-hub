@@ -50,3 +50,6 @@
 
 ## 2026-12-13 deploy (card l8nlNvGy, main 88baf1c)
 - Wizard step 2 is now a guided paste-in of the two web addresses (automatic deploys need Google Cloud terms). Admin @17, public @18. Public config call answers JSON. New blank template Sheet made from this code.
+
+## 2026-12-13 deploy (card CnCidDyg, main 086c5d6)
+- Wizard links to the script window in steps 2 and 3; Finish shows done. Admin @19, public @20. Public config call answers JSON. Blank template remade from this code.
