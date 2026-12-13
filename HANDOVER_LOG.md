@@ -44,3 +44,9 @@
 ## 2026-12-13 deploy (card JGK3TU3a, main ec0bf7d) and move to new GitHub account
 - Repo moved to tastytoasterroaster/toastmasters-feedback-hub (origin; old Micho77 kept as remote oldhome, its site still serves). PWA gh-pages 72c0e9a on new Pages; Settings PWA Base URL set to the new site.
 - Install wizard: admin @13, owner allowed new scopes, then public @14. Public config call answers JSON (no auth error). No live wizard run (owner rule).
+
+## 2026-12-13 deploy (card JGK3TU3a fix, main b3e1223)
+- Wizard and admin sidebar were blank (QR code include parsed as HTML). Admin rolled back to @12 at once, then fix: admin @15, public @16.
+
+## 2026-12-13 deploy (card l8nlNvGy, main 88baf1c)
+- Wizard step 2 is now a guided paste-in of the two web addresses (automatic deploys need Google Cloud terms). Admin @17, public @18. Public config call answers JSON. New blank template Sheet made from this code.
