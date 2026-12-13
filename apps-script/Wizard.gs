@@ -56,6 +56,7 @@ function wizardStatus() {
     counts: counts,
     publicUrl: settings["Public Backend URL"],
     publicSaved: publicSaved,
+    scriptId: ScriptApp.getScriptId(),
     adminUrl: props.getProperty(WIZARD_PROPS.ADMIN_URL) || "",
     pwaUrl: settings["PWA Base URL"]
   };

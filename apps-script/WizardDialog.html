@@ -80,7 +80,8 @@
         step1Done: "The hub tabs are empty and ready.",
         step1Cancelled: "Nothing was changed.",
         step2Text: "Make the web address that members send feedback to. Google needs a few clicks for this; do them in the Apps Script window and paste the result here.",
-        step2Clicks: "In this Sheet choose Extensions > Apps Script.|Click Deploy > New deployment.|Click the gear next to \"Select type\" and choose \"Web app\".|Set \"Execute as\" to \"Me\".|Set \"Who has access\" to \"Anyone\".|Click Deploy. If Google asks, click Authorize access and allow it.|Copy the \"Web app\" URL and paste it below.",
+        step2Clicks: "Click \"Open the script window\" above. It opens in a new tab; come back to this tab afterwards.|Click Deploy > New deployment.|Click the gear next to \"Select type\" and choose \"Web app\".|Set \"Execute as\" to \"Me\".|Set \"Who has access\" to \"Anyone\".|Click Deploy. If Google asks, click Authorize access and allow it.|Copy the \"Web app\" URL and paste it below.",
+        openScript: "Open the script window",
         step2Label: "Member web address",
         step2Btn: "Save member address",
         step2Done: "Member address saved: {url}",
@@ -130,7 +131,8 @@
         step1Done: "De hub-tabbladen zijn leeg en klaar.",
         step1Cancelled: "Er is niets veranderd.",
         step2Text: "Maak het webadres waar leden hun feedback naartoe sturen. Google vraagt hiervoor een paar klikken; doe ze in het Apps Script-venster en plak het resultaat hier.",
-        step2Clicks: "Kies in dit Sheet Extensies > Apps Script.|Klik op Implementeren > Nieuwe implementatie.|Klik op het tandwiel naast \"Type selecteren\" en kies \"Web-app\".|Zet \"Uitvoeren als\" op \"Ik\".|Zet \"Wie heeft toegang\" op \"Iedereen\".|Klik op Implementeren. Vraagt Google erom, klik dan op Toegang autoriseren en sta het toe.|Kopieer de URL van de \"Web-app\" en plak die hieronder.",
+        step2Clicks: "Klik hierboven op \"Open het scriptvenster\". Het opent in een nieuw tabblad; kom daarna terug naar dit tabblad.|Klik op Implementeren > Nieuwe implementatie.|Klik op het tandwiel naast \"Type selecteren\" en kies \"Web-app\".|Zet \"Uitvoeren als\" op \"Ik\".|Zet \"Wie heeft toegang\" op \"Iedereen\".|Klik op Implementeren. Vraagt Google erom, klik dan op Toegang autoriseren en sta het toe.|Kopieer de URL van de \"Web-app\" en plak die hieronder.",
+        openScript: "Open het scriptvenster",
         step2Label: "Webadres voor leden",
         step2Btn: "Bewaar ledenadres",
         step2Done: "Ledenadres bewaard: {url}",
@@ -202,7 +204,7 @@
       const first = st.state.findIndex(s => s !== "done");
       const current = first === -1 ? 4 : first;
       for (let i = 0; i < 5; i++) {
-        const s = i < 4 ? st.state[i] : "waiting";
+        const s = i < 4 ? st.state[i] : (first === -1 ? "done" : "waiting");
         const li = el("li", "card" + (i === current ? " current" : ""));
         const head = el("div", "row-between");
         head.appendChild(el("strong", "", (i + 1) + ". " + t("step" + (i + 1))));
@@ -227,6 +229,11 @@
         if (parts.length) li.appendChild(el("p", "muted", t("step1Counts", { list: parts.join(", ") })));
       }
       if (i === 1 || i === 2) {
+        if (st.status && st.status.scriptId) {
+          const open = el("a", "", t("openScript"));
+          open.href = "https://script.google.com/home/projects/" + encodeURIComponent(st.status.scriptId) + "/edit"; open.target = "_blank"; open.rel = "noopener";
+          li.appendChild(open);
+        }
         const steps = el("ol", "clicks");
         t("step" + n + "Clicks").split("|").forEach(c => steps.appendChild(el("li", "", c)));
         li.appendChild(steps);
