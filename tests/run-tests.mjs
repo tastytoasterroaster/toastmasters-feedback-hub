@@ -811,7 +811,7 @@ await runTest("11. Admin deployment manifest equals the public manifest apart fr
   const admin = JSON.parse(fs.readFileSync(path.join(ROOT, "deploy/admin-appsscript.json"), "utf8"));
   assert.deepEqual(pub.webapp, { executeAs: "USER_DEPLOYING", access: "ANYONE_ANONYMOUS" });
   assert.deepEqual(admin.webapp, { executeAs: "USER_ACCESSING", access: "ANYONE" });
-  const wizardScopes = ["script.external_request", "script.projects", "script.deployments"].map(s => "https://www.googleapis.com/auth/" + s);
+  const wizardScopes = ["script.external_request"].map(s => "https://www.googleapis.com/auth/" + s);
   pub.oauthScopes = pub.oauthScopes.filter(s => !wizardScopes.includes(s));
   const { webapp: _p, ...pubRest } = pub;
   const { webapp: _a, ...adminRest } = admin;

@@ -46,6 +46,8 @@
     .qr-box svg { max-width: 196px; width: 100%; height: auto; display: block; margin: 0 auto; }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
     ol { list-style: none; margin: 0; padding: 0; }
+    ol.clicks { list-style: decimal; padding-left: 22px; margin-top: 6px; font-size: 14px; }
+    ol.clicks li { margin-bottom: 4px; }
     a { color: #183153; font-weight: 650; }
   </style>
 </head>
@@ -67,8 +69,8 @@
         loading: "Loading ...",
         waiting: "waiting", done: "done", problem: "problem",
         step1: "Clear old data",
-        step2: "Turn on the Google setting",
-        step3: "Make the web addresses",
+        step2: "Member web address",
+        step3: "Committee web address",
         step4: "Make the member app",
         step5: "Finish",
         step1Text: "Empties Meetings, Recipients, Responses, Delivery Log and Members and puts Settings back to defaults. Other tabs are never touched. Only use this on a new club's copy of the Sheet.",
@@ -77,15 +79,16 @@
         step1BtnTabs: "Create the hub tabs",
         step1Done: "The hub tabs are empty and ready.",
         step1Cancelled: "Nothing was changed.",
-        step2Text: "Google must allow this script to manage its own web addresses. Only you can switch this on.",
-        step2Off: "The setting is still off. Open the link below, turn on \"Google Apps Script API\", wait one minute, then press Check again.",
-        step2Link: "Open Google settings",
-        step2Btn: "Check now",
-        step2BtnAgain: "Check again",
-        step2Done: "The Google setting is on.",
-        step3Text: "Makes the public web address (for member feedback) and the committee web address, and fills in Settings.",
-        step3Btn: "Make the web addresses",
-        step3Done: "Both web addresses are ready. Public address: {url}",
+        step2Text: "Make the web address that members send feedback to. Google needs a few clicks for this; do them in the Apps Script window and paste the result here.",
+        step2Clicks: "In this Sheet choose Extensions > Apps Script.|Click Deploy > New deployment.|Click the gear next to \"Select type\" and choose \"Web app\".|Set \"Execute as\" to \"Me\".|Set \"Who has access\" to \"Anyone\".|Click Deploy. If Google asks, click Authorize access and allow it.|Copy the \"Web app\" URL and paste it below.",
+        step2Label: "Member web address",
+        step2Btn: "Save member address",
+        step2Done: "Member address saved: {url}",
+        step3Text: "Make a second web address for the committee. It is a separate deployment, so repeat the clicks with other choices.",
+        step3Clicks: "In the Apps Script window click Deploy > New deployment again.|Click the gear next to \"Select type\" and choose \"Web app\".|Set \"Execute as\" to \"User accessing the web app\".|Set \"Who has access\" to \"Anyone with Google account\".|Click Deploy. If Google asks, click Authorize access and allow it.|Copy the \"Web app\" URL and paste it below.",
+        step3Label: "Committee web address",
+        step3Btn: "Save committee address",
+        step3Done: "Committee address saved.",
         step4Text: "Makes your club's own copy of the member app on GitHub and fills in the app address in Settings. You paste a GitHub key once; it is kept hidden in the script and thrown away when this step is done.",
         step4Perms: "Make the key at the link below: your own account, All repositories, shortest expiry. Permissions: Administration read and write, Pages read and write, Contents read only.",
         step4Link: "Open the GitHub key page",
@@ -100,7 +103,7 @@
         step4Waiting: "The first GitHub Pages build can take 1 to 10 minutes before the address opens.",
         step5Text: "Send the committee link privately to your committee members. Members install the app once from the QR code.",
         step5Admin: "Committee link",
-        step5NoAdmin: "The committee link is missing. Run step 3 again.",
+        step5NoAdmin: "The committee link is missing. Do step 3 first.",
         step5NoPwa: "Add the member app address in step 4 first.",
         step5Copy: "Copy link",
         step5Open: "Open the Admin Panel",
@@ -116,8 +119,8 @@
         loading: "Laden ...",
         waiting: "wacht", done: "klaar", problem: "probleem",
         step1: "Oude gegevens wissen",
-        step2: "Google-instelling aanzetten",
-        step3: "Webadressen maken",
+        step2: "Webadres voor leden",
+        step3: "Webadres voor het bestuur",
         step4: "Ledenapp maken",
         step5: "Afronden",
         step1Text: "Maakt Meetings, Recipients, Responses, Delivery Log en Members leeg en zet Settings terug naar de standaard. Andere tabbladen blijven onaangeroerd. Gebruik dit alleen op de kopie van een nieuwe club.",
@@ -126,15 +129,16 @@
         step1BtnTabs: "Maak de hub-tabbladen",
         step1Done: "De hub-tabbladen zijn leeg en klaar.",
         step1Cancelled: "Er is niets veranderd.",
-        step2Text: "Google moet dit script toestaan zijn eigen webadressen te beheren. Alleen jij kunt dit aanzetten.",
-        step2Off: "De instelling staat nog uit. Open de link hieronder, zet \"Google Apps Script API\" aan, wacht een minuut en druk op Opnieuw controleren.",
-        step2Link: "Open Google-instellingen",
-        step2Btn: "Nu controleren",
-        step2BtnAgain: "Opnieuw controleren",
-        step2Done: "De Google-instelling staat aan.",
-        step3Text: "Maakt het openbare webadres (voor feedback van leden) en het webadres voor het bestuur, en vult Settings in.",
-        step3Btn: "Maak de webadressen",
-        step3Done: "Beide webadressen zijn klaar. Openbaar adres: {url}",
+        step2Text: "Maak het webadres waar leden hun feedback naartoe sturen. Google vraagt hiervoor een paar klikken; doe ze in het Apps Script-venster en plak het resultaat hier.",
+        step2Clicks: "Kies in dit Sheet Extensies > Apps Script.|Klik op Implementeren > Nieuwe implementatie.|Klik op het tandwiel naast \"Type selecteren\" en kies \"Web-app\".|Zet \"Uitvoeren als\" op \"Ik\".|Zet \"Wie heeft toegang\" op \"Iedereen\".|Klik op Implementeren. Vraagt Google erom, klik dan op Toegang autoriseren en sta het toe.|Kopieer de URL van de \"Web-app\" en plak die hieronder.",
+        step2Label: "Webadres voor leden",
+        step2Btn: "Bewaar ledenadres",
+        step2Done: "Ledenadres bewaard: {url}",
+        step3Text: "Maak een tweede webadres voor het bestuur. Het is een aparte implementatie, dus herhaal de klikken met andere keuzes.",
+        step3Clicks: "Klik in het Apps Script-venster opnieuw op Implementeren > Nieuwe implementatie.|Klik op het tandwiel naast \"Type selecteren\" en kies \"Web-app\".|Zet \"Uitvoeren als\" op \"Gebruiker die de web-app opent\".|Zet \"Wie heeft toegang\" op \"Iedereen met een Google-account\".|Klik op Implementeren. Vraagt Google erom, klik dan op Toegang autoriseren en sta het toe.|Kopieer de URL van de \"Web-app\" en plak die hieronder.",
+        step3Label: "Webadres voor het bestuur",
+        step3Btn: "Bewaar bestuursadres",
+        step3Done: "Bestuursadres bewaard.",
         step4Text: "Maakt de eigen kopie van de ledenapp van je club op GitHub en vult het appadres in Settings in. Je plakt eenmalig een GitHub-sleutel; die blijft verborgen in het script en wordt weggegooid als deze stap klaar is.",
         step4Perms: "Maak de sleutel via de link hieronder: je eigen account, All repositories, kortste looptijd. Rechten: Administration lezen en schrijven, Pages lezen en schrijven, Contents alleen lezen.",
         step4Link: "Open de GitHub-sleutelpagina",
@@ -149,7 +153,7 @@
         step4Waiting: "De eerste GitHub Pages-build kan 1 tot 10 minuten duren voordat het adres opent.",
         step5Text: "Stuur de bestuurslink privé naar je bestuursleden. Leden installeren de app eenmalig via de QR-code.",
         step5Admin: "Bestuurslink",
-        step5NoAdmin: "De bestuurslink ontbreekt. Doe stap 3 opnieuw.",
+        step5NoAdmin: "De bestuurslink ontbreekt. Doe eerst stap 3.",
         step5NoPwa: "Voeg eerst het adres van de ledenapp toe in stap 4.",
         step5Copy: "Kopieer link",
         step5Open: "Open het beheerpaneel",
@@ -163,7 +167,6 @@
     };
 
     const LANG_KEY = "tm-admin-language";
-    const SETTINGS_URL = "https://script.google.com/home/usersettings";
     const GITHUB_KEY_URL = "https://github.com/settings/personal-access-tokens/new";
     const $ = id => document.getElementById(id);
     let lang = (function savedLang() {
@@ -175,7 +178,7 @@
     })();
 
     // st.state[i] is "waiting", "done" or "problem"; the current step is the first one not done.
-    const st = { loaded: false, busy: false, status: null, state: ["waiting", "waiting", "waiting", "waiting"], apiOff: false, msg: "", note: "", skip: false, tokenSaved: false, token: "", skipUrl: "" };
+    const st = { loaded: false, busy: false, status: null, state: ["waiting", "waiting", "waiting", "waiting"], msg: "", note: "", skip: false, tokenSaved: false, token: "", skipUrl: "", pasted: ["", "", ""] };
 
     function t(key, vars) {
       const s = WIZARD_STRINGS[lang][key] || WIZARD_STRINGS.en[key] || key;
@@ -207,7 +210,7 @@
         li.appendChild(head);
         if (i === current) renderCurrent(li, i);
         else if (s === "done") {
-          li.appendChild(el("p", "muted", t("step" + (i + 1) + "Done", { url: st.status && (i === 3 ? st.status.pwaUrl : st.status.publicUrl) })));
+          li.appendChild(el("p", "muted", t("step" + (i + 1) + "Done", { url: st.status && [null, st.status.publicUrl, st.status.adminUrl, st.status.pwaUrl][i] })));
         }
         list.appendChild(li);
       }
@@ -223,20 +226,21 @@
         const parts = Object.keys(counts).filter(k => counts[k] > 0).map(k => k + ": " + counts[k]);
         if (parts.length) li.appendChild(el("p", "muted", t("step1Counts", { list: parts.join(", ") })));
       }
-      if (i === 1 && st.apiOff) {
-        li.appendChild(el("p", "muted", t("step2Off")));
-        const a = el("a", "", t("step2Link"));
-        a.href = SETTINGS_URL;
-        a.target = "_blank";
-        a.rel = "noopener";
-        li.appendChild(a);
+      if (i === 1 || i === 2) {
+        const steps = el("ol", "clicks");
+        t("step" + n + "Clicks").split("|").forEach(c => steps.appendChild(el("li", "", c)));
+        li.appendChild(steps);
+        const input = el("input");
+        input.type = "url"; input.autocomplete = "off"; input.value = st.pasted[i];
+        input.setAttribute("aria-label", t("step" + n + "Label")); input.placeholder = "https://script.google.com/macros/s/.../exec";
+        input.addEventListener("input", () => { st.pasted[i] = input.value; });
+        li.appendChild(input);
       }
       if (st.busy) li.appendChild(el("p", "muted", t("working")));
       if (st.note) li.appendChild(el("p", "muted", st.note));
       if (st.msg) li.appendChild(el("div", "banner-err", st.msg));
       const noData = st.status && st.status.tabsReady === false;
-      const label = i === 0 ? t(noData ? "step1BtnTabs" : "step1Btn")
-        : i === 1 ? t(st.apiOff ? "step2BtnAgain" : "step2Btn") : t("step3Btn");
+      const label = i === 0 ? t(noData ? "step1BtnTabs" : "step1Btn") : t("step" + n + "Btn");
       const btn = el("button", "btn-primary", label);
       btn.disabled = st.busy;
       btn.addEventListener("click", () => run(i));
@@ -355,8 +359,9 @@
       const onOk = res => { st.busy = false; if (!res) { st.state[i] = "problem"; fail(t("emptyResponse")); } else after(i, res); };
       const onErr = err => { st.busy = false; st.state[i] = "problem"; fail(String((err && err.message) || err)); };
       if (i === 3) { runGithub(onOk, onErr); return; }
-      const calls = ["wizardClearData", "wizardCheckApi", "wizardDeploy"];
-      google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr)[calls[i]]();
+      const call = google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr);
+      if (i === 0) call.wizardClearData();
+      else call.wizardSaveUrl(i === 1 ? "public" : "admin", st.pasted[i]);
     }
 
     // Step 4: Skip saves the pasted address; otherwise save the key once, then copy the app (retries skip the key).
@@ -379,14 +384,11 @@
         st.status.counts = {};
         st.status.tabsReady = true;
       } else if (i === 1) {
-        st.apiOff = !res.on;
-        st.state[1] = res.on ? "done" : "problem";
-      } else if (res.apiOff) {
-        st.apiOff = true; st.state[1] = "problem"; st.state[2] = "waiting";
+        st.state[1] = "done";
+        st.status.publicUrl = res.url;
       } else if (i === 2) {
         st.state[2] = "done";
-        st.status.publicUrl = res.publicUrl;
-        st.status.adminUrl = res.adminUrl;
+        st.status.adminUrl = res.url;
       } else {
         st.state[3] = "done";
         st.status.pwaUrl = res.pwaUrl;
@@ -400,8 +402,7 @@
         .withSuccessHandler(status => {
           st.status = status;
           const empty = status.tabsReady && Object.keys(status.counts).every(k => status.counts[k] === 0);
-          const deployed = Boolean(status.publicUrl && status.adminUrl);
-          st.state = [(empty || deployed) ? "done" : "waiting", deployed ? "done" : "waiting", deployed ? "done" : "waiting", status.pwaUrl ? "done" : "waiting"];
+          st.state = [(empty || status.publicSaved) ? "done" : "waiting", status.publicSaved ? "done" : "waiting", status.adminUrl ? "done" : "waiting", status.pwaUrl ? "done" : "waiting"];
           st.loaded = true;
           render();
         })

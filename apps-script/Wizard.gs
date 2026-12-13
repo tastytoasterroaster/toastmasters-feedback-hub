@@ -4,17 +4,9 @@
  * with wizardGuard_(), which needs the Sheet UI and the Sheet owner. No token is ever stored in a cell.
  */
 
-const WIZARD_API = "https://script.googleapis.com/v1/projects/";
 const WIZARD_CLEAR_TABS = [TAB.MEETINGS, TAB.RECIPIENTS, TAB.RESPONSES, TAB.LOG, MEMBERS_TAB];
-// Needed by this wizard only; the committee phone page deployment is made without them.
-const WIZARD_SCOPES = [
-  "https://www.googleapis.com/auth/script.external_request",
-  "https://www.googleapis.com/auth/script.projects",
-  "https://www.googleapis.com/auth/script.deployments"
-];
-const WIZARD_PROPS = { PUBLIC_ID: "WIZARD_PUBLIC_DEPLOYMENT_ID", ADMIN_ID: "WIZARD_ADMIN_DEPLOYMENT_ID", ADMIN_URL: "WIZARD_ADMIN_URL", GITHUB_TOKEN: "WIZARD_GITHUB_TOKEN" };
-const WIZARD_SOURCE_REPO = "Micho77/toastmasters-feedback-hub";
-
+const WIZARD_PROPS = { ADMIN_URL: "WIZARD_ADMIN_URL", PUBLIC_URL: "WIZARD_PUBLIC_URL", GITHUB_TOKEN: "WIZARD_GITHUB_TOKEN" };
+const WIZARD_SOURCE_REPO = "tastytoasterroaster/toastmasters-feedback-hub";
 function openInstallWizard() {
   const ui = SpreadsheetApp.getUi();
   try {
@@ -45,48 +37,26 @@ function wizardGuard_() {
   }
 }
 
-// Calls the Apps Script API as the signed-in owner. Returns the parsed JSON body or throws a readable error.
-// err.apiOff is true when Google says the "Google Apps Script API" user setting is still off.
-function wizardApi_(method, path, body) {
-  const res = UrlFetchApp.fetch(WIZARD_API + ScriptApp.getScriptId() + path, {
-    method: method,
-    contentType: "application/json",
-    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
-    payload: body ? JSON.stringify(body) : undefined,
-    muteHttpExceptions: true
-  });
-  const code = res.getResponseCode();
-  let json = {};
-  try { json = JSON.parse(res.getContentText() || "{}"); } catch (_e) {}
-  if (code >= 200 && code < 300) return json;
-  const msg = String((json.error && json.error.message) || "");
-  let text = "Google answered " + code + ": " + msg;
-  if (code === 429 || code >= 500) text = "Google is busy, press Try again.";
-  else if (/insufficient authentication scopes|insufficient scopes/i.test(msg)) {
-    text = "Close this window, reopen the Sheet and allow the new permissions, then run the wizard again.";
-  }
-  const err = new Error(text);
-  err.apiOff = code === 403 && /usersettings|has not enabled the Apps Script API|API has not been used/i.test(msg);
-  throw err;
-}
-
 function wizardStatus() {
   wizardGuard_();
   const ss = SpreadsheetApp.getActive();
   const settings = getAllSettings_();
+  const props = PropertiesService.getScriptProperties();
+  // A Public Backend URL saved by this wizard is not old data; one that came with a copied Sheet is.
+  const publicSaved = !!settings["Public Backend URL"] && settings["Public Backend URL"] === props.getProperty(WIZARD_PROPS.PUBLIC_URL);
   const counts = {};
   WIZARD_CLEAR_TABS.forEach(name => {
     const sh = ss.getSheetByName(name);
     counts[name] = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
   });
   // Settings changed from their defaults (old club's emails, addresses ...) count as data to clear too.
-  counts[TAB.SETTINGS] = DEFAULT_SETTINGS.filter(([k, v]) => String(settings[k]) !== v).length;
+  counts[TAB.SETTINGS] = DEFAULT_SETTINGS.filter(([k, v]) => String(settings[k]) !== v && !(k === "Public Backend URL" && publicSaved)).length;
   return {
     tabsReady: hasRequiredTabs_(),
     counts: counts,
-    apiOn: null,
     publicUrl: settings["Public Backend URL"],
-    adminUrl: PropertiesService.getScriptProperties().getProperty(WIZARD_PROPS.ADMIN_URL) || "",
+    publicSaved: publicSaved,
+    adminUrl: props.getProperty(WIZARD_PROPS.ADMIN_URL) || "",
     pwaUrl: settings["PWA Base URL"]
   };
 }
@@ -134,94 +104,31 @@ function wizardClearData() {
   return { cleared: true };
 }
 
-// Step 2. Google has no call to switch the setting on, so the dialog shows the link and asks the user to do it.
-function wizardCheckApi() {
+// Steps 2 and 3. The owner makes the web app deployment by hand (Deploy > New deployment) and pastes its address.
+// kind "public" (Execute as me, Anyone) fills Settings > Public Backend URL; kind "admin" (Execute as the user,
+// Anyone with Google account) is kept in a script property and opened with ?view=admin. The two must differ.
+function wizardSaveUrl(kind, raw) {
   wizardGuard_();
-  try {
-    wizardApi_("get", "");
-    return { on: true };
-  } catch (err) {
-    if (err.apiOff) return { on: false };
-    throw err;
+  if (kind !== "public" && kind !== "admin") throw new Error("Unknown address type.");
+  // Accept a Workspace /a/macros/<domain>/ address and a trailing slash, query or fragment; keep only the plain /exec address.
+  const normalizeExec = u => String(u == null ? "" : u).trim().replace(/[?#].*$/, "").replace(/\/a\/macros\/[^/]+\/s\//, "/macros/s/").replace(/\/$/, "");
+  const url = normalizeExec(raw);
+  if (!EXEC_URL_RE.test(url)) {
+    throw new Error("That is not a web app address. It must look like https://script.google.com/macros/s/.../exec and end with /exec (not /dev).");
   }
-}
-
-// Step 3. Makes (or updates) the public and the committee deployment and fills Settings > Public Backend URL.
-function wizardDeploy() {
-  wizardGuard_();
-  try {
-    const files = wizardApi_("get", "/content").files.map(f => ({ name: f.name, type: f.type, source: f.source }));
-    const mi = files.findIndex(f => f.name === "appsscript" && f.type === "JSON");
-    if (mi < 0) throw new Error("The project has no appsscript manifest.");
-    const pub = JSON.parse(files[mi].source);
-    const putManifest = m => wizardApi_("put", "/content", {
-      files: files.map((f, i) => i === mi ? { name: f.name, type: f.type, source: JSON.stringify(m, null, 2) } : f)
-    });
-
-    // A failed restore on an earlier run can leave the committee manifest in place: put the public form back first.
-    const scopes = pub.oauthScopes || [];
-    const missing = WIZARD_SCOPES.filter(s => scopes.indexOf(s) === -1);
-    if ((pub.webapp && pub.webapp.executeAs === "USER_ACCESSING") || missing.length) {
-      pub.webapp = { executeAs: "USER_DEPLOYING", access: "ANYONE_ANONYMOUS" };
-      pub.oauthScopes = scopes.concat(missing);
-      putManifest(pub);
-    }
-    const publicVersion = wizardApi_("post", "/versions", { description: "wizard public " + APP_VERSION }).versionNumber;
-
-    // Committee version: same project, other manifest, without the wizard scopes (no new consent for phone users).
-    const admin = JSON.parse(JSON.stringify(pub));
-    admin.webapp = { executeAs: "USER_ACCESSING", access: "ANYONE" };
-    admin.oauthScopes = pub.oauthScopes.filter(s => WIZARD_SCOPES.indexOf(s) === -1);
-    let adminVersion;
-    let adminErr = null;
-    try {
-      putManifest(admin);
-      adminVersion = wizardApi_("post", "/versions", { description: "wizard admin" }).versionNumber;
-    } catch (err) {
-      adminErr = err;
-    }
-    let restored = false;
-    for (let attempt = 1; attempt <= 3 && !restored; attempt++) {
-      try {
-        putManifest(pub);
-        restored = true;
-      } catch (_e) {
-        if (attempt < 3) Utilities.sleep(attempt * 2000);
-      }
-    }
-    if (!restored) {
-      throw new Error("The public manifest could not be put back. Fix it by hand: open Extensions > Apps Script, open appsscript.json, paste back the public manifest (with the wizard scopes), save, then run wizard step 3 again.");
-    }
-    if (adminErr) throw adminErr;
-
-    const props = PropertiesService.getScriptProperties();
-    const live = (wizardApi_("get", "/deployments").deployments || []).map(d => d.deploymentId);
-    const make = (propKey, versionNumber, description) => {
-      const config = { versionNumber: versionNumber, manifestFileName: "appsscript", description: description };
-      const id = props.getProperty(propKey);
-      const dep = id && live.indexOf(id) !== -1
-        ? wizardApi_("put", "/deployments/" + id, { deploymentConfig: config })
-        : wizardApi_("post", "/deployments", config);
-      props.setProperty(propKey, dep.deploymentId);
-      return dep;
-    };
-    const publicDep = make(WIZARD_PROPS.PUBLIC_ID, publicVersion, "Feedback Hub public");
-    const adminDep = make(WIZARD_PROPS.ADMIN_ID, adminVersion, "Feedback Hub committee admin");
-
-    // Built from the id, not taken from the response: Workspace accounts get /a/macros/<domain>/ addresses.
-    const publicUrl = "https://script.google.com/macros/s/" + publicDep.deploymentId + "/exec";
-    if (!EXEC_URL_RE.test(publicUrl)) throw new Error("Google returned an unexpected deployment id.");
-    const entry = (adminDep.entryPoints || []).filter(e => e.entryPointType === "WEB_APP")[0];
-    if (!entry || !entry.webApp || !entry.webApp.url) throw new Error("Google returned no web address for the committee deployment.");
-    const adminUrl = entry.webApp.url + "?view=admin";
-    props.setProperty(WIZARD_PROPS.ADMIN_URL, adminUrl);
-
-    wizardSetSetting_("Public Backend URL", publicUrl);
-    return { publicUrl: publicUrl, adminUrl: adminUrl };
-  } catch (err) {
-    if (err.apiOff) return { apiOff: true };
-    throw err;
+  const idOf = u => normalizeExec(u).split("/s/")[1];
+  const props = PropertiesService.getScriptProperties();
+  const other = kind === "public" ? props.getProperty(WIZARD_PROPS.ADMIN_URL) : getAllSettings_()["Public Backend URL"];
+  if (idOf(other) === idOf(url)) {
+    throw new Error("The member address and the committee address must be two different deployments. Make a New deployment for each.");
   }
+  if (kind === "public") {
+    wizardSetSetting_("Public Backend URL", url);
+    props.setProperty(WIZARD_PROPS.PUBLIC_URL, url);
+    return { url: url };
+  }
+  props.setProperty(WIZARD_PROPS.ADMIN_URL, url + "?view=admin");
+  return { url: url + "?view=admin" };
 }
 
 // One Settings write under the script lock (the committee-only saveSettingsAdmin is not usable here, see wizardGuard_).
