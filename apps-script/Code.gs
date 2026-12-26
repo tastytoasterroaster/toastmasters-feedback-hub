@@ -12,6 +12,8 @@ const MAX_TEXT_LEN = 1500;
 const MAX_BATCH_SIZE = 25;
 const MAX_CHECK_IDS = 50;
 const LOCK_TIMEOUT_MS = 15000;
+// Longer than Google lets one run last (6 minutes), so no send can still be busy.
+const STUCK_SENDING_MS = 10 * 60 * 1000;
 
 const TAB = {
   SETTINGS: "Settings",
@@ -173,7 +175,9 @@ function promptPurgeOldResponses() {
     "Purge old responses",
     "Delete feedback older than " + days + " days?\n\n" +
       "This also deletes the names and email addresses in Recipients and Delivery Log " +
-      "of meetings older than that without newer feedback. The members list stays.\n\n" +
+      "of meetings older than that without newer feedback.\n\n" +
+      "The active meeting keeps its people and log, but its old feedback goes too. " +
+      "A meeting without a readable date keeps its names. The members list stays.\n\n" +
       "This cannot be undone.",
     ui.ButtonSet.OK_CANCEL
   );
@@ -444,7 +448,7 @@ function getAdminDashboard(requestedMeetingId) {
   if (rows_(MEMBERS_TAB).some(r => !normalizeId_(r["Member ID"]))) {
     const lock = LockService.getScriptLock();
     lock.waitLock(LOCK_TIMEOUT_MS);
-    try {
+    flushAndRelease_(lock, () => {
       const mSheet = ensureSheet_(SpreadsheetApp.getActive(), MEMBERS_TAB, HEADERS[MEMBERS_TAB]);
       const values = mSheet.getDataRange().getValues();
       const headers = values[0].map(String);
@@ -475,9 +479,7 @@ function getAdminDashboard(requestedMeetingId) {
         if (activeBlank) mSheet.getRange(i + 1, col("Active") + 1).setNumberFormat("@").setValue("TRUE");
         if (active) activeEmails.add(email.toLowerCase());
       }
-    } finally {
-      lock.releaseLock();
-    }
+    });
   }
 
   const settings = getAllSettings_();
@@ -513,7 +515,7 @@ function getAdminDashboard(requestedMeetingId) {
       .filter(r => normalizeId_(r["Meeting ID"]) === selectedMeeting.id))
       .map(r => {
         const rid = normalizeId_(r["Recipient ID"]);
-        const info = logStatus[rid] || { status: "NOT_SENT", details: "", timestamp: "", sentEver: false, inFlight: false };
+        const info = logStatus[rid] || { status: "NOT_SENT", details: "", timestamp: "", sentEver: false, inFlight: false, stuck: false };
         const effectiveStatus = info.sentEver ? "SENT" : (info.inFlight ? "SENDING" : info.status);
         const order = recipientOrder_(r);
         return {
@@ -526,6 +528,7 @@ function getAdminDashboard(requestedMeetingId) {
           active: truthy_(r.Active),
           responseCount: countByRecipient[rid] || 0,
           deliveryStatus: effectiveStatus,
+          deliveryStuck: info.stuck,
           deliveryDetails: info.details,
           deliveryTime: info.timestamp
         };
@@ -610,7 +613,7 @@ function saveSettingsAdmin(patch) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     allowed.forEach(k => {
       if (patch && Object.prototype.hasOwnProperty.call(patch, k)) {
         let val = String(patch[k] == null ? "" : patch[k]).trim();
@@ -629,9 +632,7 @@ function saveSettingsAdmin(patch) {
         setSetting_(k, val);
       }
     });
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard();
 }
 
@@ -649,7 +650,7 @@ function createMeetingAdmin(input) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     if (findMeeting_(meetingId)) {
       throw new Error("Meeting ID '" + meetingId + "' already exists.");
     }
@@ -688,9 +689,7 @@ function createMeetingAdmin(input) {
     }
 
     setSetting_("Active meeting ID", meetingId);
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard(meetingId);
 }
 
@@ -704,7 +703,7 @@ function setMeetingStatusAdmin(meetingId, status) {
   const targetId = normalizeId_(meetingId);
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const sh = SpreadsheetApp.getActive().getSheetByName(TAB.MEETINGS);
     const values = sh.getDataRange().getValues();
     const headers = values[0].map(String);
@@ -721,9 +720,7 @@ function setMeetingStatusAdmin(meetingId, status) {
       }
     }
     if (!found) throw new Error("Meeting not found: " + targetId);
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard(targetId);
 }
 
@@ -740,13 +737,11 @@ function addRecipientAdmin(input) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const rSheet = ensureSheet_(SpreadsheetApp.getActive(), TAB.RECIPIENTS, HEADERS[TAB.RECIPIENTS]);
     const meetingRows = rows_(TAB.RECIPIENTS).filter(r => normalizeId_(r["Meeting ID"]) === meetingId);
     appendRecipientRows_(rSheet, speakerRows_(meetingId, meetingRows, [{ name, email, memberId: "" }]));
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard(meetingId);
 }
 
@@ -761,7 +756,7 @@ function addSpeakersAdmin(meetingId, memberIds) {
   let added = 0;
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const membersById = {};
     rows_(MEMBERS_TAB).forEach(m => { membersById[normalizeId_(m["Member ID"])] = m; });
     const unknown = ids.find(id => !membersById[id] || !truthy_(membersById[id].Active));
@@ -779,9 +774,7 @@ function addSpeakersAdmin(meetingId, memberIds) {
     });
     appendRecipientRows_(rSheet, speakerRows_(targetMeeting, meetingRows, people));
     added = people.length;
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return Object.assign(getAdminDashboard(targetMeeting), { added, skipped: ids.length - added });
 }
 
@@ -792,7 +785,7 @@ function removeRecipientAdmin(meetingId, recipientId) {
   const targetRid = normalizeId_(recipientId);
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const sh = SpreadsheetApp.getActive().getSheetByName(TAB.RECIPIENTS);
     const values = sh.getDataRange().getValues();
     const headers = values[0].map(String);
@@ -805,9 +798,7 @@ function removeRecipientAdmin(meetingId, recipientId) {
     if (i < 1) throw new Error("Recipient not found.");
     // Soft remove: feedback already in Responses stays; config and sends skip inactive rows.
     sh.getRange(i + 1, activeCol + 1).setValue(false);
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard(targetMeeting);
 }
 
@@ -819,7 +810,7 @@ function setRecipientOrderAdmin(meetingId, recipientIds) {
   const ids = Array.isArray(recipientIds) ? recipientIds.map(normalizeId_) : [];
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const sh = ensureSheet_(SpreadsheetApp.getActive(), TAB.RECIPIENTS, HEADERS[TAB.RECIPIENTS]);
     const values = sh.getDataRange().getValues();
     const headers = values[0].map(String);
@@ -839,9 +830,7 @@ function setRecipientOrderAdmin(meetingId, recipientIds) {
       ids.every(id => sheetRowById[id]);
     if (!sameSet) throw new Error("List changed, refresh and try again.");
     ids.forEach((id, idx) => sh.getRange(sheetRowById[id], orderCol + 1).setValue(idx + 1));
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard(targetMeeting);
 }
 
@@ -857,7 +846,7 @@ function saveMemberAdmin(input) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const ss = SpreadsheetApp.getActive();
     const mSheet = ensureSheet_(ss, MEMBERS_TAB, HEADERS[MEMBERS_TAB]);
     const values = mSheet.getDataRange().getValues();
@@ -896,9 +885,7 @@ function saveMemberAdmin(input) {
         rSheet.getRange(i + 1, col("Email") + 1).setNumberFormat("@").setValue(email);
       }
     }
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard();
 }
 
@@ -908,7 +895,7 @@ function setMemberActiveAdmin(memberId, active) {
   const targetId = normalizeId_(memberId);
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  flushAndRelease_(lock, () => {
     const mSheet = ensureSheet_(SpreadsheetApp.getActive(), MEMBERS_TAB, HEADERS[MEMBERS_TAB]);
     const values = mSheet.getDataRange().getValues();
     const headers = values[0].map(String);
@@ -918,9 +905,7 @@ function setMemberActiveAdmin(memberId, active) {
       assertEmailFreeForActiveMember_(values, headers, String(values[rowIdx][headers.indexOf("Email")] || "").trim(), targetId);
     }
     mSheet.getRange(rowIdx + 1, headers.indexOf("Active") + 1).setNumberFormat("@").setValue(active === true ? "TRUE" : "FALSE");
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return getAdminDashboard();
 }
 
@@ -973,23 +958,7 @@ function sendReportsAdmin(options) {
   const lock = LockService.getScriptLock();
   const withLock = fn => {
     lock.waitLock(LOCK_TIMEOUT_MS);
-    try {
-      let value;
-      try {
-        value = fn();
-      } catch (err) {
-        try {
-          SpreadsheetApp.flush();
-        } catch (flushErr) {
-          console.error("sendReportsAdmin: flush failed:", flushErr);
-        }
-        throw err;
-      }
-      SpreadsheetApp.flush();
-      return value;
-    } finally {
-      lock.releaseLock();
-    }
+    return flushAndRelease_(lock, fn);
   };
 
   const logSheet = SpreadsheetApp.getActive().getSheetByName(TAB.LOG);
@@ -1036,7 +1005,11 @@ function sendReportsAdmin(options) {
       }
       if (!isValidEmail_(email)) {
         failed++;
-        appendLogRow_(logSheet, [new Date().toISOString(), meeting.id, rid, name, email, "ERROR", "Missing or invalid email address", adminEmail]);
+        // A plain ERROR would clear a SENDING status, so a test or dry run must not log one.
+        appendLogRow_(logSheet, [
+          new Date().toISOString(), meeting.id, rid, name, email,
+          testOverride || dryRun ? "TEST_ERROR" : "ERROR", "Missing or invalid email address", adminEmail
+        ]);
         return;
       }
       queue.push({ person, rid, name, email, items });
@@ -1166,6 +1139,29 @@ function sendReportsAdmin(options) {
   return result;
 }
 
+// The mail may be out already, so the admin asks the recipient first. The SENDING row stays: a late SENT still wins.
+function releaseStuckReportAdmin(meetingId, recipientId) {
+  const adminEmail = assertCommitteeAuthorized_();
+  ensureTabsExist_();
+  const targetMeeting = normalizeId_(meetingId);
+  const targetRid = normalizeId_(recipientId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(LOCK_TIMEOUT_MS);
+  flushAndRelease_(lock, () => {
+    const person = rows_(TAB.RECIPIENTS).find(
+      r => normalizeId_(r["Meeting ID"]) === targetMeeting && normalizeId_(r["Recipient ID"]) === targetRid
+    );
+    if (!person) throw new Error("Recipient not found.");
+    const st = getDeliveryStatusMap_(targetMeeting)[targetRid];
+    if (!st || !st.stuck) throw new Error("This report is not stuck on sending. Refresh and check its status.");
+    appendLogRow_(SpreadsheetApp.getActive().getSheetByName(TAB.LOG), [
+      new Date().toISOString(), targetMeeting, targetRid, String(person.Name || "").trim(), String(person.Email || "").trim(),
+      "ERROR", "Released by hand after being stuck on sending", adminEmail
+    ]);
+  });
+  return getAdminDashboard(targetMeeting);
+}
+
 function purgeOldResponses(retentionDays) {
   assertCommitteeAuthorized_();
   ensureTabsExist_();
@@ -1174,7 +1170,7 @@ function purgeOldResponses(retentionDays) {
 
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  return flushAndRelease_(lock, () => {
     const ss = SpreadsheetApp.getActive();
     const deleted = deleteRowsWhere_(ss.getSheetByName(TAB.RESPONSES), (row, headers) => {
       const rawTs = row[headers.indexOf("Received At")] || row[headers.indexOf("Submitted At")] || "";
@@ -1197,13 +1193,8 @@ function purgeOldResponses(retentionDays) {
     // Recipients first: after a stop halfway nobody can be mailed again without a log row to stop it.
     const deletedRecipients = deleteRowsWhere_(ss.getSheetByName(TAB.RECIPIENTS), isExpiredMeeting);
     const deletedLogRows = deleteRowsWhere_(ss.getSheetByName(TAB.LOG), isExpiredMeeting);
-
-    // Before the lock goes, or a waiting submit could write at a row number that is about to shift.
-    SpreadsheetApp.flush();
     return { ok: true, deleted, deletedRecipients, deletedLogRows };
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 function deleteRowsWhere_(sh, matches) {
@@ -1377,6 +1368,28 @@ function assertCommitteeAuthorized_() {
   throw new Error("Access denied: your account (" + email + ") is not an editor of this spreadsheet.");
 }
 
+// Runs fn under a script lock the caller already holds. Flushes before the release, also when fn fails halfway,
+// or the next lock holder could read old rows or write at a row number that is about to shift.
+function flushAndRelease_(lock, fn) {
+  try {
+    let value;
+    try {
+      value = fn();
+    } catch (err) {
+      try {
+        SpreadsheetApp.flush();
+      } catch (flushErr) {
+        console.error("flushAndRelease_: flush failed:", flushErr);
+      }
+      throw err;
+    }
+    SpreadsheetApp.flush();
+    return value;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function ensureSheet_(ss, name, headers) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
@@ -1544,18 +1557,22 @@ function getDeliveryStatusMap_(meetingId) {
     const status = String(r.Status || "").trim().toUpperCase();
     const prev = map[rid] || {
       status: "NOT_SENT", details: "", timestamp: "",
-      sentEver: false, inFlight: false, hasProdStatus: false
+      sentEver: false, inFlight: false, stuck: false, hasProdStatus: false
     };
     const isNonProd = Boolean(NON_PROD[status]);
     if (status === "SENT") {
       prev.sentEver = true;
       prev.inFlight = false;
+      prev.stuck = false;
       prev.hasProdStatus = true;
     } else if (status === "SENDING") {
       prev.inFlight = true;
+      // Written as "not recent" so that a time that cannot be read counts as stuck.
+      prev.stuck = !prev.sentEver && !(Date.now() - new Date(r.Timestamp).getTime() <= STUCK_SENDING_MS);
       prev.hasProdStatus = true;
     } else if (status === "ERROR") {
       prev.inFlight = false;
+      prev.stuck = false;
       prev.hasProdStatus = true;
     }
     // Never let DRY_RUN / TEST_SENT / TEST_ERROR overwrite an existing production status (SENT, SENDING, ERROR).

@@ -85,7 +85,7 @@ function wizardClearData() {
   } catch (_e) {
     throw new Error("Someone else is saving, try again in a minute.");
   }
-  try {
+  flushAndRelease_(lock, () => {
     ensureHubTabs_();
     const ss = SpreadsheetApp.getActive();
     WIZARD_CLEAR_TABS.forEach(name => {
@@ -99,9 +99,7 @@ function wizardClearData() {
     DEFAULT_SETTINGS.forEach(([k, v]) => setSetting_(k, v));
     const props = PropertiesService.getScriptProperties();
     props.getKeys().filter(k => k.indexOf("WIZARD_") === 0).forEach(k => props.deleteProperty(k));
-  } finally {
-    lock.releaseLock();
-  }
+  });
   return { cleared: true };
 }
 
@@ -140,11 +138,9 @@ function wizardSetSetting_(key, value) {
   } catch (_e) {
     throw new Error("Someone else is saving, try again in a minute.");
   }
-  try {
+  flushAndRelease_(lock, () => {
     setSetting_(key, value);
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 // Same rule as saveSettingsAdmin: https only; a trailing slash so the app address joins cleanly.

@@ -431,7 +431,8 @@
           `<span class="badge ${statusClass}">${esc(deliveryText(r))}</span>` +
         `</div>` +
         `<div class="muted">${esc(t("itemCount", { n: r.responseCount, email: r.email || t("noEmail") }))}</div>` +
-        (r.deliveryDetails ? `<div class="muted">${esc(r.deliveryDetails)}</div>` : "");
+        (r.deliveryDetails ? `<div class="muted">${esc(r.deliveryDetails)}</div>` : "") +
+        (r.deliveryStuck ? `<div class="row wrap"><button type="button" class="btn-secondary" data-release="${esc(r.id)}">${esc(t("release"))}</button></div>` : "");
       return row;
     }
 
@@ -646,6 +647,16 @@
         try {
           render(await withBusy(removeBtn, () => runServer("removeRecipientAdmin", state.selectedMeeting.id, rec.id)));
           showToast(t("removedToast"));
+        } catch (err) { showToast(err.message, "err"); }
+        return;
+      }
+      const releaseBtn = e.target.closest("[data-release]");
+      if (releaseBtn) {
+        const rec = state.recipients.find(r => r.id === releaseBtn.dataset.release);
+        if (!rec || !confirm(t("confirmRelease", { name: rec.name }))) return;
+        try {
+          render(await withBusy(releaseBtn, () => runServer("releaseStuckReportAdmin", state.selectedMeeting.id, rec.id)));
+          showToast(t("releasedToast", { name: rec.name }));
         } catch (err) { showToast(err.message, "err"); }
         return;
       }
