@@ -59,3 +59,6 @@
 
 ## 2026-12-27 deploy (card TOYEV2VG, main ad4fe12)
 - The manual purge also removes Recipients and Delivery Log rows of old meetings without feedback left. Admin @23, public @24. Public config call answers JSON. Blank template not remade yet (waits for LA3i917r).
+
+## 2026-12-27 deploy (card LA3i917r, main 8235071)
+- Admin panel: button to release a report stuck on SENDING for more than 10 minutes; Sheet writers flush before they release the lock. Admin @25, public @26. Public config call answers JSON. Blank template remade from this code and read back empty.
