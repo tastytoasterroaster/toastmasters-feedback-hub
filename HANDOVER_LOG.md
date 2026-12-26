@@ -53,3 +53,6 @@
 
 ## 2026-12-13 deploy (card CnCidDyg, main 086c5d6)
 - Wizard links to the script window in steps 2 and 3; Finish shows done. Admin @19, public @20. Public config call answers JSON. Blank template remade from this code.
+
+## 2026-12-27 deploy (card AUWplIkt, main 866b11a)
+- Report emails go out without blocking member submits; purge deletes only expired rows; Responses and Delivery Log warn before hand edits (after Setup / Verify Tabs). Admin @21, public @22. Public config call answers JSON. Blank template not remade yet (waits for the next two backend cards).
