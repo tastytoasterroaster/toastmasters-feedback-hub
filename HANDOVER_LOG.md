@@ -56,3 +56,6 @@
 
 ## 2026-12-27 deploy (card AUWplIkt, main 866b11a)
 - Report emails go out without blocking member submits; purge deletes only expired rows; Responses and Delivery Log warn before hand edits (after Setup / Verify Tabs). Admin @21, public @22. Public config call answers JSON. Blank template not remade yet (waits for the next two backend cards).
+
+## 2026-12-27 deploy (card TOYEV2VG, main ad4fe12)
+- The manual purge also removes Recipients and Delivery Log rows of old meetings without feedback left. Admin @23, public @24. Public config call answers JSON. Blank template not remade yet (waits for LA3i917r).
