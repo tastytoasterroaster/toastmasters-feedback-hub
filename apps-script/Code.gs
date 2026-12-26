@@ -171,12 +171,20 @@ function promptPurgeOldResponses() {
   const days = Math.max(1, parseInt(getSetting_("Retention Days") || "365", 10) || 365);
   const resp = ui.alert(
     "Purge old responses",
-    "Delete raw feedback rows in the Responses tab older than " + days + " days?\n\nThis cannot be undone.",
+    "Delete feedback older than " + days + " days?\n\n" +
+      "This also deletes the names and email addresses in Recipients and Delivery Log " +
+      "of meetings older than that without newer feedback. The members list stays.\n\n" +
+      "This cannot be undone.",
     ui.ButtonSet.OK_CANCEL
   );
   if (resp !== ui.Button.OK) return;
   const result = purgeOldResponses(days);
-  ui.alert("Purge complete. Deleted " + result.deleted + " row(s).");
+  ui.alert(
+    "Purge complete. Deleted:\n" +
+    result.deleted + " feedback row(s)\n" +
+    result.deletedRecipients + " recipient row(s)\n" +
+    result.deletedLogRows + " delivery log row(s)"
+  );
 }
 
 // ============================================================================
@@ -1167,38 +1175,55 @@ function purgeOldResponses(retentionDays) {
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
   try {
-    const sh = SpreadsheetApp.getActive().getSheetByName(TAB.RESPONSES);
-    if (!sh || sh.getLastRow() < 2) return { ok: true, deleted: 0 };
-
-    const values = sh.getDataRange().getValues();
-    const headers = values[0].map(String);
-    const submittedCol = headers.indexOf("Submitted At");
-    const receivedCol = headers.indexOf("Received At");
-
-    const isExpired = row => {
-      const rawTs = (receivedCol >= 0 ? row[receivedCol] : "") || row[submittedCol] || "";
+    const ss = SpreadsheetApp.getActive();
+    const deleted = deleteRowsWhere_(ss.getSheetByName(TAB.RESPONSES), (row, headers) => {
+      const rawTs = row[headers.indexOf("Received At")] || row[headers.indexOf("Submitted At")] || "";
       const ts = rawTs instanceof Date ? rawTs.getTime() : Date.parse(String(rawTs));
       return !isNaN(ts) && ts < cutoffMs;
-    };
+    });
 
-    // Sheets refuses to delete every non-frozen row, so keep one spare row below the data.
-    ensureRowCapacity_(sh, values.length + 1);
-    // Only expired rows go, block by block from the bottom up: a stop halfway loses no kept row.
-    let deleted = 0;
-    for (let end = values.length - 1; end >= 1; end--) {
-      if (!isExpired(values[end])) continue;
-      let start = end;
-      while (start > 1 && isExpired(values[start - 1])) start--;
-      sh.deleteRows(start + 1, end - start + 1);
-      deleted += end - start + 1;
-      end = start;
-    }
+    // A meeting with feedback left keeps its log rows: they are what stops a second mail.
+    // Only ISO dates count: Date.parse would also read a year into free text such as "club-12".
+    const meetings = getAllMeetings_();
+    const keepIds = new Set([
+      normalizeId_(getSetting_("Active meeting ID")),
+      ...rows_(TAB.RESPONSES).map(r => normalizeId_(r["Meeting ID"])),
+      ...meetings
+        .filter(m => !(/^\d{4}-\d{2}-\d{2}(T|$)/.test(m.isoDate) && Date.parse(m.isoDate) < cutoffMs))
+        .map(m => m.id)
+    ]);
+    const expiredIds = new Set(meetings.map(m => m.id).filter(id => !keepIds.has(id)));
+    const isExpiredMeeting = (row, headers) => expiredIds.has(normalizeId_(row[headers.indexOf("Meeting ID")]));
+    // Recipients first: after a stop halfway nobody can be mailed again without a log row to stop it.
+    const deletedRecipients = deleteRowsWhere_(ss.getSheetByName(TAB.RECIPIENTS), isExpiredMeeting);
+    const deletedLogRows = deleteRowsWhere_(ss.getSheetByName(TAB.LOG), isExpiredMeeting);
+
     // Before the lock goes, or a waiting submit could write at a row number that is about to shift.
     SpreadsheetApp.flush();
-    return { ok: true, deleted };
+    return { ok: true, deleted, deletedRecipients, deletedLogRows };
   } finally {
     lock.releaseLock();
   }
+}
+
+function deleteRowsWhere_(sh, matches) {
+  if (sh.getLastRow() < 2) return 0;
+  const values = sh.getDataRange().getValues();
+  const headers = values[0].map(String);
+
+  // Sheets refuses to delete every non-frozen row, so keep one spare row below the data.
+  ensureRowCapacity_(sh, values.length + 1);
+  // Only matching rows go, block by block from the bottom up: a stop halfway loses no kept row.
+  let deleted = 0;
+  for (let end = values.length - 1; end >= 1; end--) {
+    if (!matches(values[end], headers)) continue;
+    let start = end;
+    while (start > 1 && matches(values[start - 1], headers)) start--;
+    sh.deleteRows(start + 1, end - start + 1);
+    deleted += end - start + 1;
+    end = start;
+  }
+  return deleted;
 }
 
 // ============================================================================

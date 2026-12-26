@@ -78,5 +78,5 @@ The member app needs no code edits to run from another GitHub account. **Feedbac
 - The form collects no submitter login, name, email address, or phone number, and requests are sent without browser cookies (`credentials: "omit"`).
 - Standard web hosting (GitHub/Cloudflare Pages) and Google infrastructure logs may briefly process network metadata, and writing style or specific comments can indirectly identify an author.
 - Committee members with Sheet access can view raw submissions; individual recipients receive only their own report.
-- Run **Feedback Hub → Purge Old Responses…** periodically (default: 365 days in `Settings`) to remove old feedback rows.
+- Run **Feedback Hub → Purge Old Responses…** periodically (default: 365 days in `Settings`) to remove old feedback rows, and the names and email addresses in `Recipients` and `Delivery Log` of meetings older than that without newer feedback. The active meeting and the `Members` list stay.
 - Personal Gmail accounts typically allow **100 MailApp recipients/day** (displayed live in the Admin Panel via `MailApp.getRemainingDailyQuota()`).
