@@ -135,6 +135,13 @@ function ensureHubTabs_() {
   ss.getSheetByName(TAB.LOG).getRange("A:H").setNumberFormat("@");
   ss.getSheetByName(MEMBERS_TAB).getRange("A:D").setNumberFormat("@");
 
+  // A warning before hand edits; scripts still write freely. protect() on an already protected tab returns
+  // that protection, so a tab somebody protected is left alone.
+  [TAB.RESPONSES, TAB.LOG].forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) sh.protect().setWarningOnly(true);
+  });
+
   const settings = ss.getSheetByName(TAB.SETTINGS);
   const existingKeys = new Set(
     settings.getLastRow() > 1
@@ -401,6 +408,8 @@ function doPost(e) {
 
       if (rowsToWrite.length) {
         appendPlainRows_(sh, rowsToWrite);
+        // Before the lock goes, or the next submit could still see the old last row and write over these.
+        SpreadsheetApp.flush();
       }
 
       return jsonOut_({ ok: true, meetingId: meeting.id, results });
@@ -952,10 +961,38 @@ function sendReportsAdmin(options) {
     throw new Error("Invalid Test Email Override address in Settings.");
   }
 
-  let result;
+  // Mail goes out with no lock held, so members can submit meanwhile. Each hold flushes before it releases.
   const lock = LockService.getScriptLock();
-  lock.waitLock(LOCK_TIMEOUT_MS);
-  try {
+  const withLock = fn => {
+    lock.waitLock(LOCK_TIMEOUT_MS);
+    try {
+      let value;
+      try {
+        value = fn();
+      } catch (err) {
+        try {
+          SpreadsheetApp.flush();
+        } catch (flushErr) {
+          console.error("sendReportsAdmin: flush failed:", flushErr);
+        }
+        throw err;
+      }
+      SpreadsheetApp.flush();
+      return value;
+    } finally {
+      lock.releaseLock();
+    }
+  };
+
+  const logSheet = SpreadsheetApp.getActive().getSheetByName(TAB.LOG);
+  const queue = [];
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+  let dryRunCount = 0;
+  let testSentCount = 0;
+
+  withLock(() => {
     const allRecipients = rows_(TAB.RECIPIENTS).filter(
       r => normalizeId_(r["Meeting ID"]) === meeting.id && truthy_(r.Active)
     );
@@ -969,11 +1006,6 @@ function sendReportsAdmin(options) {
 
     const allResponses = rows_(TAB.RESPONSES).filter(r => normalizeId_(r["Meeting ID"]) === meeting.id);
     const statusMap = getDeliveryStatusMap_(meeting.id);
-    const logSheet = SpreadsheetApp.getActive().getSheetByName(TAB.LOG);
-
-    const queue = [];
-    let skipped = 0;
-    let failed = 0;
 
     recipients.forEach(person => {
       const rid = normalizeId_(person["Recipient ID"]);
@@ -1011,77 +1043,117 @@ function sendReportsAdmin(options) {
       }
     }
 
-    let sent = 0;
-    let dryRunCount = 0;
-    let testSentCount = 0;
-
-    queue.forEach(({ person, rid, name, email, items }) => {
-      const actualTo = testOverride || email;
-      const overrideBanner = testOverride
-        ? "TEST MODE — Redirected from " + name + " <" + email + ">"
-        : "";
-      const built = buildReportEmail_(person, items, meeting, emailLang, overrideBanner);
-
-      if (dryRun) {
+    if (dryRun) {
+      queue.forEach(({ rid, name, email, items }) => {
         appendLogRow_(logSheet, [
-          new Date().toISOString(), meeting.id, rid, name, actualTo,
+          new Date().toISOString(), meeting.id, rid, name, testOverride || email,
           "DRY_RUN", items.length + " feedback item(s) — not emailed", adminEmail
         ]);
         dryRunCount++;
-        return;
-      }
+      });
+    }
+  });
 
-      if (testOverride) {
-        try {
-          MailApp.sendEmail({
-            to: actualTo,
-            subject: "[TEST] " + built.subject,
-            htmlBody: built.html,
-            body: built.text,
-            name: "Toastmasters Feedback (Test)"
-          });
-          appendLogRow_(logSheet, [
-            new Date().toISOString(), meeting.id, rid, name, actualTo,
-            "TEST_SENT", "Redirected test email (" + items.length + " item(s)); production status unchanged", adminEmail
-          ]);
-          testSentCount++;
-        } catch (err) {
-          // Use TEST_ERROR so test failures never pollute production retry state.
-          appendLogRow_(logSheet, [
-            new Date().toISOString(), meeting.id, rid, name, actualTo,
-            "TEST_ERROR", "Test send failed: " + String(err.message || err), adminEmail
-          ]);
-          failed++;
-        }
-        return;
-      }
-
-      const rowIndex = appendLogRow_(logSheet, [
-        new Date().toISOString(), meeting.id, rid, name, email,
-        "SENDING", "Sending " + items.length + " feedback item(s)…", adminEmail
-      ]);
-      SpreadsheetApp.flush();
-
+  if (!dryRun) queue.forEach(({ person, rid, name, email, items }) => {
+    if (testOverride) {
+      const overrideBanner = "TEST MODE — Redirected from " + name + " <" + email + ">";
+      const built = buildReportEmail_(person, items, meeting, emailLang, overrideBanner);
+      // Use TEST_ERROR so test failures never pollute production retry state.
+      let outcome = ["TEST_SENT", "Redirected test email (" + items.length + " item(s)); production status unchanged"];
       try {
         MailApp.sendEmail({
-          to: email,
-          subject: built.subject,
+          to: testOverride,
+          subject: "[TEST] " + built.subject,
           htmlBody: built.html,
           body: built.text,
-          name: "Toastmasters Feedback"
+          name: "Toastmasters Feedback (Test)"
         });
-        logSheet.getRange(rowIndex, 6, 1, 2).setNumberFormat("@").setValues([["SENT", items.length + " feedback item(s)"]]);
-        sent++;
+        testSentCount++;
       } catch (err) {
-        logSheet.getRange(rowIndex, 6, 1, 2).setNumberFormat("@").setValues([["ERROR", String(err.message || err)]]);
+        outcome = ["TEST_ERROR", "Test send failed: " + String(err.message || err)];
         failed++;
       }
-    });
+      try {
+        withLock(() => appendLogRow_(logSheet, [
+          new Date().toISOString(), meeting.id, rid, name, testOverride, ...outcome, adminEmail
+        ]));
+      } catch (err) {
+        console.error("sendReportsAdmin: test result not logged:", err);
+      }
+      return;
+    }
 
-    result = { ok: true, sent, skipped, failed, dryRun: dryRunCount, testSent: testSentCount };
-  } finally {
-    lock.releaseLock();
-  }
+    // Claim the recipient: another committee member may have started the same send since the queue was built.
+    // Name, address and feedback may have changed too, so everything below uses what the claim reads.
+    const claimedAt = new Date().toISOString();
+    try {
+      const claim = withLock(() => {
+        const st = getDeliveryStatusMap_(meeting.id)[rid];
+        if (st && (st.sentEver || st.inFlight)) return "skipped";
+        person = rows_(TAB.RECIPIENTS).find(r =>
+          normalizeId_(r["Meeting ID"]) === meeting.id && truthy_(r.Active) && normalizeId_(r["Recipient ID"]) === rid
+        );
+        items = rows_(TAB.RESPONSES).filter(r =>
+          normalizeId_(r["Meeting ID"]) === meeting.id && normalizeId_(r["Recipient ID"]) === rid
+        );
+        if (!person || !items.length) return "skipped";
+        name = String(person.Name || "").trim();
+        email = String(person.Email || "").trim();
+        if (!isValidEmail_(email)) {
+          appendLogRow_(logSheet, [claimedAt, meeting.id, rid, name, email, "ERROR", "Missing or invalid email address", adminEmail]);
+          return "failed";
+        }
+        appendLogRow_(logSheet, [
+          claimedAt, meeting.id, rid, name, email,
+          "SENDING", "Sending " + items.length + " feedback item(s)…", adminEmail
+        ]);
+        return "claimed";
+      });
+      if (claim === "skipped") skipped++;
+      if (claim === "failed") failed++;
+      if (claim !== "claimed") return;
+    } catch (err) {
+      console.error("sendReportsAdmin: claim failed, mail not sent:", err);
+      failed++;
+      return;
+    }
+
+    let outcome = ["SENT", items.length + " feedback item(s)"];
+    try {
+      const built = buildReportEmail_(person, items, meeting, emailLang, "");
+      MailApp.sendEmail({
+        to: email,
+        subject: built.subject,
+        htmlBody: built.html,
+        body: built.text,
+        name: "Toastmasters Feedback"
+      });
+      sent++;
+    } catch (err) {
+      outcome = ["ERROR", String(err.message || err)];
+      failed++;
+    }
+
+    try {
+      withLock(() => {
+        // Rows may have moved while no lock was held, so find ours by its own values.
+        const rowIndex = logSheet.getDataRange().getValues().findIndex(r =>
+          String(r[0]) === claimedAt && normalizeId_(r[1]) === meeting.id &&
+          normalizeId_(r[2]) === rid && r[5] === "SENDING"
+        ) + 1;
+        if (rowIndex) {
+          logSheet.getRange(rowIndex, 6, 1, 2).setNumberFormat("@").setValues([outcome]);
+        } else {
+          appendLogRow_(logSheet, [new Date().toISOString(), meeting.id, rid, name, email, ...outcome, adminEmail]);
+        }
+      });
+    } catch (err) {
+      // The row stays SENDING, which blocks a resend. Never log ERROR here: the mail may be out.
+      console.error("sendReportsAdmin: send result not logged:", err);
+    }
+  });
+
+  const result = { ok: true, sent, skipped, failed, dryRun: dryRunCount, testSent: testSentCount };
   result.dashboard = getAdminDashboard(meeting.id);
   return result;
 }
@@ -1103,24 +1175,26 @@ function purgeOldResponses(retentionDays) {
     const submittedCol = headers.indexOf("Submitted At");
     const receivedCol = headers.indexOf("Received At");
 
-    const kept = [values[0]];
-    let deleted = 0;
-
-    for (let i = 1; i < values.length; i++) {
-      const rawTs = (receivedCol >= 0 ? values[i][receivedCol] : "") || values[i][submittedCol] || "";
+    const isExpired = row => {
+      const rawTs = (receivedCol >= 0 ? row[receivedCol] : "") || row[submittedCol] || "";
       const ts = rawTs instanceof Date ? rawTs.getTime() : Date.parse(String(rawTs));
-      if (!isNaN(ts) && ts < cutoffMs) {
-        deleted++;
-      } else {
-        kept.push(values[i]);
-      }
-    }
+      return !isNaN(ts) && ts < cutoffMs;
+    };
 
-    if (deleted > 0) {
-      sh.clearContents();
-      ensureRowCapacity_(sh, kept.length);
-      sh.getRange(1, 1, kept.length, headers.length).setNumberFormat("@").setValues(kept);
+    // Sheets refuses to delete every non-frozen row, so keep one spare row below the data.
+    ensureRowCapacity_(sh, values.length + 1);
+    // Only expired rows go, block by block from the bottom up: a stop halfway loses no kept row.
+    let deleted = 0;
+    for (let end = values.length - 1; end >= 1; end--) {
+      if (!isExpired(values[end])) continue;
+      let start = end;
+      while (start > 1 && isExpired(values[start - 1])) start--;
+      sh.deleteRows(start + 1, end - start + 1);
+      deleted += end - start + 1;
+      end = start;
     }
+    // Before the lock goes, or a waiting submit could write at a row number that is about to shift.
+    SpreadsheetApp.flush();
     return { ok: true, deleted };
   } finally {
     lock.releaseLock();
