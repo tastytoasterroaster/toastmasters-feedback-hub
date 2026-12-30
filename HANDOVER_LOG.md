@@ -62,3 +62,7 @@
 
 ## 2026-12-27 deploy (card LA3i917r, main 8235071)
 - Admin panel: button to release a report stuck on SENDING for more than 10 minutes; Sheet writers flush before they release the lock. Admin @25, public @26. Public config call answers JSON. Blank template remade from this code and read back empty.
+
+## 2026-12-30 deploy (card 2q5vAMgd, main 03d5ed0)
+- Six audit bug fixes (wizard reset/.html, locked/non-overwriting auto-refresh, QR v11-14 up to 362 bytes, per-submission backend id in PWA, admin polish).
+- Admin @27, public @28 (ping JSON OK); PWA gh-pages 0078d24 (cache v7). Blank template remade (1CXC1DXh..) and card w6ijh6VC updated; older templates kept. No live E2E test (owner rule).
