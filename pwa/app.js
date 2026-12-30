@@ -132,6 +132,7 @@
   let db = null;
   let activeMeetingId = "";
   let activePublicKey = "";
+  let activeApiId = "";
   let meetingData = null;
   let loadedFromCache = false;
   let meetingHeaderState = { mode: "loading", text: "" };
@@ -446,6 +447,7 @@
     const resolved = await resolveMeetingParams();
     activeMeetingId = resolved.meetingId;
     activePublicKey = resolved.publicKey;
+    activeApiId = resolved.api || "";
     const apiUrl = getApiUrl(resolved.api);
 
     if (!activeMeetingId || !activePublicKey) {
@@ -569,16 +571,16 @@
         .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 
       const groups = new Map();
-      pending.forEach(it => {
-        const gKey = it.meetingId + "::" + it.publicKey;
-        if (!groups.has(gKey)) groups.set(gKey, []);
-        groups.get(gKey).push(it);
-      });
+      for (const it of pending) {
+        const api = typeof it.api === "string" ? it.api : ((await getMeta("api:" + it.meetingId)) || "");
+        const gKey = it.meetingId + "::" + it.publicKey + "::" + api;
+        if (!groups.has(gKey)) groups.set(gKey, { meetingId: it.meetingId, publicKey: it.publicKey, api, items: [] });
+        groups.get(gKey).items.push(it);
+      }
 
-      for (const groupItems of groups.values()) {
-        const meetingId = groupItems[0].meetingId;
-        const publicKey = groupItems[0].publicKey;
-        const apiUrl = getApiUrl(await getMeta("api:" + meetingId));
+      for (const group of groups.values()) {
+        const { meetingId, publicKey, api, items: groupItems } = group;
+        const apiUrl = getApiUrl(api);
         if (!apiUrl) { hadTransientFailure = true; continue; }
 
         for (let i = 0; i < groupItems.length; i += BATCH_SIZE) {
@@ -750,6 +752,7 @@
           submissionId: generateUuid(),
           meetingId: activeMeetingId,
           publicKey: activePublicKey,
+          api: activeApiId,
           recipientId: recipient.id,
           recipientName: recipient.name,
           kind: "speech",

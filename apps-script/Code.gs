@@ -438,7 +438,7 @@ function doPost(e) {
 // Committee Admin API (Google Sheets Sidebar — strictly JSON-serializable returns)
 // ============================================================================
 
-function getAdminDashboard(requestedMeetingId) {
+function getAdminDashboard(requestedMeetingId, skipPersist) {
   const adminEmail = assertCommitteeAuthorized_();
   ensureTabsExist_();
 
@@ -488,8 +488,12 @@ function getAdminDashboard(requestedMeetingId) {
   if ((!activeId || !meetings.some(m => m.id === activeId)) && meetings.length) {
     activeId = meetings[meetings.length - 1].id;
   }
-  if (requestedMeetingId && meetings.some(m => m.id === activeId) && String(settings["Active meeting ID"] || "") !== activeId) {
-    setSetting_("Active meeting ID", activeId);
+  if (!skipPersist && requestedMeetingId && meetings.some(m => m.id === activeId) && String(settings["Active meeting ID"] || "") !== activeId) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(LOCK_TIMEOUT_MS);
+    flushAndRelease_(lock, () => {
+      setSetting_("Active meeting ID", activeId);
+    });
     settings["Active meeting ID"] = activeId;
   }
 

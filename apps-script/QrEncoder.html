@@ -1,5 +1,5 @@
 <script>
-    // Local ISO/IEC 18004 QR Code Encoder (Byte Mode, ECC Level M, v1..v10, max 213 bytes)
+    // Local ISO/IEC 18004 QR Code Encoder (Byte Mode, ECC Level M, v1..v14, max 362 bytes)
     const QR_SPECS_M = [
       null,
       [1,  16, 10, 1, 16, 0,  0, []],
@@ -11,7 +11,11 @@
       [7, 124, 18, 4, 31, 0,  0, [6, 22, 38]],
       [8, 154, 22, 2, 38, 2, 39, [6, 24, 42]],
       [9, 182, 22, 3, 36, 2, 37, [6, 26, 46]],
-      [10,216, 26, 4, 43, 1, 44, [6, 28, 50]]
+      [10,216, 26, 4, 43, 1, 44, [6, 28, 50]],
+      [11,254, 30, 1, 50, 4, 51, [6, 30, 54]],
+      [12,290, 22, 6, 36, 2, 37, [6, 32, 58]],
+      [13,334, 22, 8, 37, 1, 38, [6, 34, 62]],
+      [14,365, 24, 4, 40, 5, 41, [6, 26, 46, 66]]
     ];
     const GF_EXP = new Uint8Array(512);
     const GF_LOG = new Uint8Array(256);
@@ -60,11 +64,11 @@
       const raw = Array.from(new TextEncoder().encode(text));
       const n = raw.length;
       let spec = null;
-      for (let v = 1; v <= 10; v++) {
+      for (let v = 1; v < QR_SPECS_M.length; v++) {
         const s = QR_SPECS_M[v];
         if (4 + (v <= 9 ? 8 : 16) + n * 8 <= s[1] * 8) { spec = s; break; }
       }
-      if (!spec) throw new Error("URL too long for QR code (max 213 bytes).");
+      if (!spec) throw new Error("URL too long for QR code (max 362 bytes).");
       const [ver, totalData, ecLen, g1B, g1D, g2B, g2D, align] = spec;
       const size = 17 + 4 * ver;
       const bits = [];

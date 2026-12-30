@@ -5,7 +5,7 @@
  */
 
 const WIZARD_CLEAR_TABS = [TAB.MEETINGS, TAB.RECIPIENTS, TAB.RESPONSES, TAB.LOG, MEMBERS_TAB];
-const WIZARD_PROPS = { ADMIN_URL: "WIZARD_ADMIN_URL", PUBLIC_URL: "WIZARD_PUBLIC_URL", GITHUB_TOKEN: "WIZARD_GITHUB_TOKEN" };
+const WIZARD_PROPS = { ADMIN_URL: "WIZARD_ADMIN_URL", PUBLIC_URL: "WIZARD_PUBLIC_URL", PWA_URL: "WIZARD_PWA_URL", GITHUB_TOKEN: "WIZARD_GITHUB_TOKEN" };
 const WIZARD_SOURCE_REPO = "tastytoasterroaster/toastmasters-feedback-hub";
 function openInstallWizard() {
   const ui = SpreadsheetApp.getUi();
@@ -42,15 +42,16 @@ function wizardStatus() {
   const ss = SpreadsheetApp.getActive();
   const settings = getAllSettings_();
   const props = PropertiesService.getScriptProperties();
-  // A Public Backend URL saved by this wizard is not old data; one that came with a copied Sheet is.
+  // A Public Backend URL or PWA Base URL saved by this wizard is not old data; one that came with a copied Sheet is.
   const publicSaved = !!settings["Public Backend URL"] && settings["Public Backend URL"] === props.getProperty(WIZARD_PROPS.PUBLIC_URL);
+  const pwaSaved = !!settings["PWA Base URL"] && settings["PWA Base URL"] === props.getProperty(WIZARD_PROPS.PWA_URL);
   const counts = {};
   WIZARD_CLEAR_TABS.forEach(name => {
     const sh = ss.getSheetByName(name);
     counts[name] = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
   });
   // Settings changed from their defaults (old club's emails, addresses ...) count as data to clear too.
-  counts[TAB.SETTINGS] = DEFAULT_SETTINGS.filter(([k, v]) => String(settings[k]) !== v && !(k === "Public Backend URL" && publicSaved)).length;
+  counts[TAB.SETTINGS] = DEFAULT_SETTINGS.filter(([k, v]) => String(settings[k]) !== v && !(k === "Public Backend URL" && publicSaved) && !(k === "PWA Base URL" && pwaSaved)).length;
   return {
     tabsReady: hasRequiredTabs_(),
     counts: counts,
@@ -58,7 +59,8 @@ function wizardStatus() {
     publicSaved: publicSaved,
     scriptId: ScriptApp.getScriptId(),
     adminUrl: props.getProperty(WIZARD_PROPS.ADMIN_URL) || "",
-    pwaUrl: settings["PWA Base URL"]
+    pwaUrl: settings["PWA Base URL"],
+    pwaSaved: pwaSaved
   };
 }
 
@@ -147,7 +149,7 @@ function wizardSetSetting_(key, value) {
 function wizardCleanPwaUrl_(raw) {
   const u = String(raw == null ? "" : raw).trim();
   if (!/^https:\/\/[^\s]+$/i.test(u)) throw new Error("The member app address must start with https://");
-  return u.slice(-1) === "/" ? u : u + "/";
+  return (u.endsWith("/") || u.endsWith(".html")) ? u : u + "/";
 }
 
 // Calls GitHub with the stored key. Throws only the status and GitHub's own message, never headers or the key.
@@ -219,6 +221,7 @@ function wizardGithubPublish() {
   const pages = wizardGithub_("get", "/repos/" + repo + "/pages").json;
   const pwaUrl = wizardCleanPwaUrl_(pages.html_url);
   wizardSetSetting_("PWA Base URL", pwaUrl);
+  PropertiesService.getScriptProperties().setProperty(WIZARD_PROPS.PWA_URL, pwaUrl);
   PropertiesService.getScriptProperties().deleteProperty(WIZARD_PROPS.GITHUB_TOKEN);
   return { pwaUrl: pwaUrl, repo: repo };
 }
@@ -228,6 +231,7 @@ function wizardSavePwaUrl(url) {
   wizardGuard_();
   const pwaUrl = wizardCleanPwaUrl_(url);
   wizardSetSetting_("PWA Base URL", pwaUrl);
+  PropertiesService.getScriptProperties().setProperty(WIZARD_PROPS.PWA_URL, pwaUrl);
   PropertiesService.getScriptProperties().deleteProperty(WIZARD_PROPS.GITHUB_TOKEN);
   return { pwaUrl: pwaUrl };
 }

@@ -390,6 +390,10 @@
         st.state[0] = "done";
         st.status.counts = {};
         st.status.tabsReady = true;
+        if (res.cleared) {
+          st.state[1] = "waiting"; st.state[2] = "waiting"; st.state[3] = "waiting";
+          st.status.publicUrl = ""; st.status.publicSaved = false; st.status.adminUrl = ""; st.status.pwaUrl = ""; st.status.pwaSaved = false;
+        }
       } else if (i === 1) {
         st.state[1] = "done";
         st.status.publicUrl = res.url;
@@ -409,7 +413,7 @@
         .withSuccessHandler(status => {
           st.status = status;
           const empty = status.tabsReady && Object.keys(status.counts).every(k => status.counts[k] === 0);
-          st.state = [(empty || status.publicSaved) ? "done" : "waiting", status.publicSaved ? "done" : "waiting", status.adminUrl ? "done" : "waiting", status.pwaUrl ? "done" : "waiting"];
+          st.state = [(empty || status.publicSaved) ? "done" : "waiting", status.publicSaved ? "done" : "waiting", status.adminUrl ? "done" : "waiting", status.pwaSaved ? "done" : "waiting"];
           st.loaded = true;
           render();
         })

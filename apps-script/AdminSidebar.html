@@ -414,7 +414,7 @@
         }
       }
 
-      $("btn-send-all").disabled = !(unsentCount > 0 || ((testEmail || dryRun) && dashboard.totalResponses > 0));
+      $("btn-send-all").disabled = !(unsentCount > 0 || ((testEmail || dryRun) && activeRecipients.some(r => r.responseCount > 0)));
       $("btn-retry-failed").disabled = failedCount === 0;
     }
 
@@ -541,7 +541,9 @@
         render(await withBusy($("btn-create-meeting"), () => runServer("createMeetingAdmin", {
           meetingId: id, date, title, cloneFromMeetingId: cloneFrom
         })));
-        $("nm-id").value = localDateIso();
+        const today = localDateIso();
+        $("nm-id").value = today;
+        $("nm-date").value = today;
         delete $("nm-id").dataset.edited;
         $("new-meeting-details").open = false;
         showToast(t("meetingCreated", { id }));
@@ -684,7 +686,10 @@
     ["btn-close-preview", "btn-close-preview-2"].forEach(id => $(id).addEventListener("click", () => $("preview-modal").classList.remove("open")));
     $("btn-send-from-preview").addEventListener("click", async () => {
       $("preview-modal").classList.remove("open");
-      if (previewRecipientId) await triggerSend("single", previewRecipientId);
+      if (previewRecipientId) {
+        const btn = Array.from($("recipients-list").querySelectorAll("[data-send]")).find(b => b.dataset.send === previewRecipientId);
+        await triggerSend("single", previewRecipientId, btn);
+      }
     });
     $("btn-send-all").addEventListener("click", () => triggerSend("unsent", "", $("btn-send-all")));
     $("btn-retry-failed").addEventListener("click", () => triggerSend("retry_failed", "", $("btn-retry-failed")));
@@ -776,7 +781,7 @@
       if (document.visibilityState !== "visible" || inFlight || !state || !state.selectedMeeting || userBusy()) return;
       const id = state.selectedMeeting.id, seq = callSeq + 1;
       try {
-        const res = await runServer("getAdminDashboard", id);
+        const res = await runServer("getAdminDashboard", id, true);
         // Drop the result if another call started meanwhile, the meeting changed or the admin began typing.
         if (seq === callSeq && state.selectedMeeting && state.selectedMeeting.id === id && !userBusy()) render(res);
       } catch (_e) { /* silent: the next tick tries again */ }
