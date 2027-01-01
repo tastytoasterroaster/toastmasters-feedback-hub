@@ -226,7 +226,7 @@ function wizardGithubPublish() {
   return { pwaUrl: pwaUrl, repo: repo };
 }
 
-// Step 4, "Skip": the club hosts the member app itself and pastes its address.
+// Step 4, without a GitHub copy: saves the shared member app address (the default) or the pasted address of an app the club hosts itself.
 function wizardSavePwaUrl(url) {
   wizardGuard_();
   const pwaUrl = wizardCleanPwaUrl_(url);
