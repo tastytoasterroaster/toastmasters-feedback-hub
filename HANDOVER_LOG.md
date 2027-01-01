@@ -70,3 +70,7 @@
 ## 2027-01-01 deploy (card 1fBvChJH, main d2a0502)
 - Committee check always confirms the person is still an editor; clear message when phone storage fails; same-day clubs kept apart; wizard build note only for an own GitHub copy; backend split into Code, Admin, Email and Helpers.
 - Admin @29, public @30 (ping JSON OK); PWA gh-pages 8f9a032 (cache v8, all files compared). Blank template 1CXC1DXh.. updated in place with `clasp push` to its own script, so the link on card w6ijh6VC stays the same. No live E2E test (owner rule).
+
+## 2027-01-01 deploy (card Zbfckxoe, main 33c6cb0)
+- Install wizard step 4: the shared member app is the one-click default; own GitHub copy and self-hosting sit under "Other options".
+- Admin @31, public @32 (ping JSON OK). PWA unchanged. Template 1CXC1DXh.. updated in place, card w6ijh6VC step 4 rewritten. No live E2E test (owner rule).
