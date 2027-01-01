@@ -1,4 +1,4 @@
-const CACHE_NAME = "tm-feedback-hub-v7";
+const CACHE_NAME = "tm-feedback-hub-v8";
 const NAV_TIMEOUT_MS = 3000;
 const SHELL_ASSETS = [
   "./",
@@ -53,7 +53,10 @@ self.addEventListener("fetch", event => {
         ]);
       } catch (_err) {
         const cached = await caches.match("./index.html");
-        if (cached) return cached;
+        if (cached) {
+          networkPromise.catch(() => {});
+          return cached;
+        }
         return networkPromise;
       }
     })());
