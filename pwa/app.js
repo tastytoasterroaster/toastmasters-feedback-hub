@@ -62,7 +62,8 @@
       syncPartial: "Some items are still waiting to sync. Keep this page or reopen it when online.",
       syncOffline: "You are offline. Saved items will upload automatically when internet returns.",
       syncRejected: "Could not upload (meeting closed or rejected). Your text is kept below.",
-      charsLeft: "characters left"
+      charsLeft: "characters left",
+      saveFailed: "Could not save on this phone (storage full or blocked). Your text is still in the box above."
     },
     nl: {
       appTitle: "Toastmasters-feedback",
@@ -117,7 +118,8 @@
       syncPartial: "Sommige inzendingen wachten nog op upload. Open deze pagina weer zodra je online bent.",
       syncOffline: "Je bent offline. Opgeslagen inzendingen worden geüpload zodra er weer internet is.",
       syncRejected: "Upload niet gelukt (vergadering gesloten of geweigerd). Je tekst blijft hieronder bewaard.",
-      charsLeft: "tekens over"
+      charsLeft: "tekens over",
+      saveFailed: "Kon niet opslaan op deze telefoon (opslag vol of geblokkeerd). Je tekst staat nog in het vak hierboven."
     }
   };
 
@@ -224,6 +226,7 @@
   const getAllSubmissions = () => idbReq(getStore("submissions").getAll());
   const putConfig = cfg => idbReq(getStore("configs", "readwrite").put(cfg));
   const getConfig = id => idbReq(getStore("configs").get(id));
+  const configKey = (meetingId, api) => (api ? meetingId + "::" + api : meetingId);
   const putMeta = (key, value) => idbReq(getStore("meta", "readwrite").put({ key, value }));
   const getMeta = async key => {
     const rec = await idbReq(getStore("meta").get(key));
@@ -481,10 +484,10 @@
       }
       meetingData = data;
       await putConfig({
-        meetingId: activeMeetingId, publicKey: activePublicKey, data, cachedAt: new Date().toISOString()
+        meetingId: configKey(activeMeetingId, activeApiId), rawMeetingId: activeMeetingId, api: activeApiId, publicKey: activePublicKey, data, cachedAt: new Date().toISOString()
       });
     } catch (_netErr) {
-      const cached = await getConfig(activeMeetingId);
+      const cached = (await getConfig(configKey(activeMeetingId, activeApiId))) || (activeApiId ? await getConfig(activeMeetingId) : null);
       if (!cached || cached.publicKey !== activePublicKey || !cached.data) {
         meetingHeaderState = { mode: "key", text: "meetingError" };
         renderMeetingHeader();
@@ -611,7 +614,7 @@
             if (!data.ok) {
               if (data.code === "MEETING_CLOSED" || data.code === "INVALID_MEETING") {
                 for (const item of chunk) { await markRejected(item, data.code); rejectedCount++; }
-                if (data.code === "MEETING_CLOSED" && meetingId === activeMeetingId) activeMeetingClosed = true;
+                if (data.code === "MEETING_CLOSED" && meetingId === activeMeetingId && api === activeApiId) activeMeetingClosed = true;
               } else {
                 hadTransientFailure = true;
               }
@@ -773,6 +776,9 @@
           if (outcome.rejected > 0) { setFormMessage("syncRejected", "error"); popupKey = ""; }
           else if (!outcome.offline && outcome.remaining === 0) { setFormMessage("savedAndSynced", "ok"); popupKey = "popupSent"; }
         }
+      } catch (_saveErr) {
+        setFormMessage("saveFailed", "error");
+        popupKey = "";
       } finally {
         if ($("meeting-banner").dataset.noticeKey !== "meetingClosed") {
           btn.disabled = false;

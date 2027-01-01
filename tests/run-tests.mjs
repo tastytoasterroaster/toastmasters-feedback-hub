@@ -77,6 +77,7 @@ function createGasEnv() {
       this.formats = new Map();
       this.colFormats = new Map();
       this.maxRows = 1000;
+      this.protections = [];
     }
     colFormat(c) { return this.colFormats.get(c) || ""; }
     getLastRow() { return this.data.length; }
@@ -90,6 +91,26 @@ function createGasEnv() {
     }
     setFrozenRows() {}
     clearContents() { this.data = []; }
+    clear() { this.data = []; this.formats.clear(); this.colFormats.clear(); }
+    deleteRows(startRow, count) {
+      if (count <= 0) return;
+      this.data.splice(startRow - 1, count);
+      const nextFormats = new Map();
+      for (const [k, v] of this.formats.entries()) {
+        const sep = k.indexOf(":");
+        const r = Number(k.slice(0, sep));
+        if (r < startRow) nextFormats.set(k, v);
+        else if (r >= startRow + count) nextFormats.set(`${r - count}${k.slice(sep)}`, v);
+      }
+      this.formats = nextFormats;
+      this.maxRows = Math.max(1, this.maxRows - count);
+    }
+    getProtections() { return this.protections.slice(); }
+    protect() {
+      const p = { warningOnly: false, setWarningOnly(v) { this.warningOnly = Boolean(v); return this; } };
+      this.protections.push(p);
+      return p;
+    }
     getRange(r, c, nr = 1, nc = 1) {
       if (typeof r === "string") {
         // e.g. "A:K"
@@ -121,6 +142,7 @@ function createGasEnv() {
   const sandbox = {
     console, Date, Math, JSON, Set, Map, RegExp, Error, Object, Array, String, Number, Boolean, parseInt, isNaN,
     SpreadsheetApp: {
+      ProtectionType: { SHEET: "SHEET", RANGE: "RANGE" },
       getActive: () => ss,
       flush: () => {},
       getUi: () => { if (!ui) throw new Error("No UI in test"); return ui; }
@@ -175,10 +197,12 @@ function createGasEnv() {
     }
   };
 
-  const code = fs.readFileSync(path.join(ROOT, "apps-script/Code.gs"), "utf8");
   const harnessKeys = new Set(Object.keys(sandbox));
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: "Code.gs" });
+  for (const file of ["Code.gs", "Admin.gs", "Email.gs", "Helpers.gs"]) {
+    const code = fs.readFileSync(path.join(ROOT, "apps-script", file), "utf8");
+    vm.runInContext(code, sandbox, { filename: file });
+  }
   // google.script.run can call every top-level function whose name does not end in "_".
   const publicFunctions = Object.keys(sandbox)
     .filter(k => !harnessKeys.has(k) && typeof sandbox[k] === "function" && !k.endsWith("_"));

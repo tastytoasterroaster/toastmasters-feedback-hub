@@ -180,7 +180,7 @@
     })();
 
     // st.state[i] is "waiting", "done" or "problem"; the current step is the first one not done.
-    const st = { loaded: false, busy: false, status: null, state: ["waiting", "waiting", "waiting", "waiting"], msg: "", note: "", skip: false, tokenSaved: false, token: "", skipUrl: "", pasted: ["", "", ""] };
+    const st = { loaded: false, busy: false, status: null, state: ["waiting", "waiting", "waiting", "waiting"], msg: "", note: "", skip: false, tokenSaved: false, token: "", skipUrl: "", githubPublished: false, pasted: ["", "", ""] };
 
     function t(key, vars) {
       const s = WIZARD_STRINGS[lang][key] || WIZARD_STRINGS.en[key] || key;
@@ -297,7 +297,7 @@
 
     function renderFinish(li) {
       const pwa = st.status.pwaUrl, admin = st.status.adminUrl;
-      li.appendChild(el("p", "muted", t("step4Waiting")));
+      if (st.githubPublished) li.appendChild(el("p", "muted", t("step4Waiting")));
       li.appendChild(el("strong", "", t("step5Admin")));
       li.appendChild(el("div", "url-box", admin || t("step5NoAdmin")));
       const toast = el("p", "muted", "");
@@ -393,6 +393,7 @@
         if (res.cleared) {
           st.state[1] = "waiting"; st.state[2] = "waiting"; st.state[3] = "waiting";
           st.status.publicUrl = ""; st.status.publicSaved = false; st.status.adminUrl = ""; st.status.pwaUrl = ""; st.status.pwaSaved = false;
+          st.githubPublished = false;
         }
       } else if (i === 1) {
         st.state[1] = "done";
@@ -403,6 +404,7 @@
       } else {
         st.state[3] = "done";
         st.status.pwaUrl = res.pwaUrl;
+        st.githubPublished = Boolean(res && res.repo);
         st.tokenSaved = false;
       }
       render();
